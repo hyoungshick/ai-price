@@ -41,7 +41,7 @@ class View {
   unitName(k) { const u = this.s.task.unit; return { run: this.t('perRun'), unit: this.t('perUnit', { u: this.l.lang === 'ko' ? this.l.count(1, u) : u[2] }), month: this.t('perMonth'), tokens: this.t('tokens') }[k]; }
 }
 export class Frame extends View {
-  top() { const home = !this.app.page; return `<div class="bar">${home ? '' : `<a class="logo" href="#">${this.t('title')}</a>${this.form()}`}<nav><a href="#prices">${this.t('prices')}</a><a href="#history">${this.t('history')}</a><button id="lang" lang="${this.l.lang === 'ko' ? 'en' : 'ko'}" aria-label="${this.t('otherLabel')}">${this.t('other')}</button></nav></div>`; }
+  top() { const home = !this.app.page; return `<div class="bar">${home ? '' : `<a class="logo" href="#">${this.t('title')}</a>${this.form()}`}<nav><a href="#prices">${this.t('navPrices')}</a><a href="#history">${this.t('navHistory')}</a><button id="lang" lang="${this.l.lang === 'ko' ? 'en' : 'ko'}" aria-label="${this.t('otherLabel')}">${this.t('other')}</button></nav></div>`; }
   foot() { return `<div>${['', 'history'].includes(this.app.page) ? `<span>${this.stamp()}</span>` : ''}<a href="#guide">${this.t('guide')}</a><a href="${REPO}">GitHub</a><a href="${REPO}/issues">${this.t('report')}</a></div>`; }
 }
 export class HomeView extends View {
