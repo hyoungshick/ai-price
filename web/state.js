@@ -11,9 +11,9 @@ export const MIXES = { any: { max: 0 }, two: { max: 2 }, svc: { max: 1 }, one: {
 export const MINUTES = [5, 15, 30, 60, 120, 240, 480, 960, 2400, 4800];
 // 한 달 횟수를 적지 않으면, 사람이 30분 안에 할 일은 하루 한 번, 네 시간 안에 할 일은 한 주에 한 번, 더 큰 일은 한 번 하고 마는 것으로 본다.
 const usual = min => (min <= 30 ? 30 : min < 240 ? 4 : 1);
-// 결과를 보고 고쳐 달라고 할 횟수. 코드를 새로 만드는 일의 4번은 실제 코딩 대화 74,998개(arXiv 2604.00436)에서 새로 만들라는 지시 하나에
-// 고쳐 달라는 지시가 4.2개였던 데서 왔다. 나머지는 자료를 찾지 못해 어림했다.
-export const EDITS = [0, 1, 2, 4, 8, 16], editsFor = (min, code) => (code && min >= 240 ? 4 : min >= 30 ? 1 : 0);
+// 결과를 보고 고쳐 달라고 할 횟수. 네 시간 넘게 걸릴 일의 4번은 실제 코딩 대화 74,998개(arXiv 2604.00436)에서 새로 만들라는 지시 하나에
+// 고쳐 달라는 지시가 4.2개였던 데서 왔다. 글과 분석도 같다고 본 것과 나머지 횟수는 자료를 찾지 못해 어림했다.
+export const EDITS = [0, 1, 2, 4, 8, 16], editsFor = min => (min >= 240 ? 4 : min >= 30 ? 1 : 0);
 export const START = { models: null, mix: 'any', minP: 70, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
@@ -22,7 +22,7 @@ export class Search {
   get near() { if (!this.text || this.own || this.unsupported) return []; const m = match(this.text); return m.sure || !m.task || m.task.id !== this.tpl ? [] : m.near; }
   get usual() { return usual(this.task.time[0] + this.task.time[1] * this.qty); }
   // 고쳐 달라고 할 횟수. turns 는 직접 고른 값이고, null 이면 일의 크기로 정한다.
-  get edits() { return this.turns ?? editsFor(this.minutes, this.steps.some(s => s.kind === 'code')); }
+  get edits() { return this.turns ?? editsFor(this.minutes); }
   get freq() { return this.often || this.usual; }
   set freq(n) { this.often = n; }
   // 사람이 하면 걸리는 시간(분). 단계나 난이도를 고치면 그만큼 늘거나 준다. mins 는 직접 고른 값이다.
@@ -40,6 +40,8 @@ export class Search {
     const n = this.svcs(models).length, steps = this.steps.length, can = { any: true, two: n > 2 && steps > 2, svc: n > 1, one: true, every: n > 1 && n <= steps };
     return steps < 2 ? [] : Object.keys(MIXES).filter(k => can[k] || this.filter.mix === k);
   }
+  // 결과를 거르는 조건. 목록, 자세히 보기, 기본 조합이 모두 이것을 쓴다.
+  get limits() { return { minP: this.filter.minP / 100, maxC: this.filter.maxC || Infinity }; }
   rules(models) { const { mix, ...f } = this.filter; return { ...f, ...MIXES[mix], svcs: f.models || mix === 'every' ? this.svcs(models) : [] }; }
   setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.mins = 0; this.turns = null; this.own = this.past = this.none = this.unsupported = false; }
   ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; this.unsupported = !!m.unsupported; } }

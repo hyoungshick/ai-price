@@ -60,8 +60,9 @@ const FRAMES = {
 const PILE = new Set(['page', 'day', 'quiz']);
 const build = (row, group) => {
   const [id, frame, min, unit, qty, ko, en, more = ''] = row.split('|'), mins = +min, [base, steps] = FRAMES[frame], u = unit || 'item', pile = PILE.has(u), k = mins / base, top = Math.min(7.5, Math.max(1.5, 3.4 + .63 * Math.log2(mins / 10)));
-  const size = x => Math.round(x * Math.min(4, Math.max(.3, k ** .6)) / 10) * 10;
-  return { ...T(id, ko, en, u, +qty || 1, steps.map(x => { const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n, once = pile && x.once; return s(...L[x.l], x.kind, Math.min(7.5, Math.max(1, +(top + x.d).toFixed(1))), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); })), time: [0, mins], each: !pile, group, more: more.split(';').filter(Boolean) };
+  // 한 번에 주고받는 양은 네 배까지만 늘리고, 그보다 긴 일은 나누어 여러 번 부른다.
+  const size = x => Math.round(x * Math.min(4, Math.max(.3, k ** .6)) / 10) * 10, turns = Math.max(1, Math.ceil(k ** .8 / 4 - .05));
+  return { ...T(id, ko, en, u, +qty || 1, steps.map(x => { const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n * turns, once = pile && x.once; return s(...L[x.l], x.kind, Math.min(7.5, Math.max(1, +(top + x.d).toFixed(1))), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); })), time: [0, mins], each: !pile, group, more: more.split(';').filter(Boolean) };
 };
 const rows = t => t.trim().split('\n');
 export const PRESETS = GROUPS.flatMap(([ko, en, t]) => rows(t).map(x => build(x, [ko, en]))), GENERICS = rows(GENERIC).map(x => ({ ...build(x, null), generic: true }));

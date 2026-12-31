@@ -42,7 +42,7 @@ class App {
     if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
   }
   // 고른 모델이 없거나 사라졌으면 추천 조합으로 채운다.
-  fill() { const s = this.search; if (s.pick?.length === s.steps.length && s.pick.every(id => this.byId[id])) return; if (s.pick) this.message = this.locale.t('replaced'); const best = this.quote().list().find(x => x.badges.includes('rec'))?.pick || this.quote().list()[0]?.pick; s.pick = s.steps.map((_, i) => (this.byId[s.pick?.[i]] ? s.pick[i] : best?.[i] || this.ids[0])); }
+  fill() { const s = this.search; if (s.pick?.length === s.steps.length && s.pick.every(id => this.byId[id])) return; if (s.pick) this.message = this.locale.t('replaced'); const best = this.quote().near(s.limits).items.find(x => x.badges.includes('rec'))?.pick; s.pick = s.steps.map((_, i) => (this.byId[s.pick?.[i]] ? s.pick[i] : best?.[i] || this.ids[0])); }
   draw() {
     this.waiting = false;
     const id = document.activeElement?.id, typed = $('q') && document.activeElement === $('q') ? $('q').value : null, main = $('main');

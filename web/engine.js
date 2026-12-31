@@ -28,9 +28,11 @@ const DONE = { done: 1, part: .5, fail: 0 };
 // 추가 비용이 같으면 구독을 덜 쓰는 쪽이 앞선다. u 는 순서를 정하는 값이고 c 는 실제로 더 내는 돈이다.
 const SHADE = 1e-6;
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
-// 비용이 10배가 되면 성공률이 이만큼(%포인트)은 올라야 더 비싼 조합이 가성비가 된다. 반은 실패하는 조합에는 가성비를 붙이지 않는다.
+// 비용이 10배가 되면 성공률이 이만큼(%포인트)은 올라야 더 비싼 조합이 가성비가 된다.
 export const WORTH = 7, NEAR = 5, BADGES = ['rec', 'top', 'low'];
-const FAIR = .5, pct = x => Math.round(x.p * 100);
+// 추천과 가성비가 넘어야 할 첫 시도 성공률. 반은 넘어야 하고, 반을 넘는 조합이 드문 어려운 일이면 최고 성공률의 4분의 3을 넘으면 된다.
+export const floor = best => Math.min(.5, .75 * best.p);
+const pct = x => Math.round(x.p * 100);
 const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 
 // 밖에서 온 이름으로 찾아도 constructor 같은 내장 이름에 걸리지 않는 표
@@ -109,15 +111,17 @@ export class Quote {
   finish(x, best) { const k = (1 - x.p) / best.p, m = 1 + EDIT * this.edits, redo = k * best.c; return { c: (x.c + redo) * m, u: (x.u + k * best.u) * m, first: x.c, redo, edit: (x.c + redo) * (m - 1), best, work: [[x.pick, m], [best.pick, k * m]] }; }
   // 실패한 것을 넘겨받을 조합. 비용 상한이 있으면 그 안에서 끝낼 수 있는 것 가운데 고른다.
   closer(maxC = Infinity, F = this.frontier()) { F = F.filter(f => f.p > 0 && this.finish(f, f).c <= maxC); return F.length ? this.best(F) : null; }
+  // 조건에 맞는 목록. 없으면 성공률, 비용 상한의 차례로 조건을 풀어 가장 가까운 것을 보여 준다. exact 는 조건을 다 지켰는지다.
+  near({ minP = 0, maxC = Infinity } = {}) { const items = this.list({ minP, maxC }); if (items.length) return { items, exact: true }; const wide = this.list({ maxC }); return { items: wide.length ? wide : this.list(), exact: false }; }
   list({ minP = 0, maxC = Infinity } = {}) {
     const front = this.frontier(), best = this.closer(maxC, front), ok = f => pct(f) >= Math.round(minP * 100); if (!best || !ok(best)) return [];
     const all = front.map(f => ({ ...f, done: this.finish(f, best) })).filter(f => f.done.c <= maxC * (1 + 1e-9)), F = all.filter(ok); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
-      // 추천: 완성까지 드는 비용이 가장 낮은 조합. 실패하면 품질 우선이 넘겨받으므로 첫 시도는 반만 넘으면 된다.
-      const rec = least(all.filter(f => f.p >= Math.min(minP, FAIR)), f => f.done.u), fair = F.filter(f => f.p >= FAIR), cheap = fair.length && least(fair, f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
-      add(rec, 'rec'); add(all.find(f => f.pick.join() === best.pick.join()), 'top'); if (cheap) add(cheap, 'low');
-      const pool = F.filter(f => f.p >= Math.min(Math.max(minP, rec.p), cheap ? cheap.p : 1)); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
+      // 추천: 완성까지 드는 비용이 가장 낮은 조합. 실패하면 품질 우선이 넘겨받으므로 성공률 조건보다 낮아도 된다. 세 표시는 언제나 붙는다.
+      const low = floor(best), rec = least(all.filter(f => f.p >= low), f => f.done.u), cheap = least(F.filter(f => f.p >= low), f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
+      add(rec, 'rec'); add(all.find(f => f.pick.join() === best.pick.join()), 'top'); add(cheap, 'low');
+      const pool = F.filter(f => f.p >= Math.min(Math.max(minP, rec.p), cheap.p)); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
     }
     if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (!(t.p > 0) || !ok(t)) continue; const done = this.finish({ ...t, pick }, best); if (done.c <= maxC) add({ ...t, pick, done }); }
     return items;

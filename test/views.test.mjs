@@ -23,3 +23,8 @@ test('서비스 이름은 두 언어와 공유 제목에서 같다', async () =>
   assert.ok(page.includes(`<title>${name} - ${TEXT.ko.tagline}</title>`));
   assert.ok(page.includes(`og:title" content="${name} - ${TEXT.ko.tagline} | ${TEXT.en.tagline}"`));
 });
+
+test('어떤 작업이든 추천, 품질 우선, 가성비가 화면에 나오고, 자세히 보기의 표시가 목록과 같다', () => {
+  const a = fake('ko'), T = a.locale; for (const own of [[], sub.plans.map(p => p.id)]) { a.mine.own = own; for (const t of TASKS) { a.search.setTask(t.id); const html = new ListView(a).html(); for (const b of ['rec', 'top', 'low']) assert.match(html, new RegExp(`<span class="badge[^"]*">${T.t(b)}</span>`), t.id + b);
+    if (CORE.includes(t)) for (const x of a.items.filter(x => x.badges.length)) { a.search.pick = [...x.pick]; const head = new DetailView(a).html().match(/<h1[^>]*>(.*?)<\/h1>/)[1]; for (const b of ['rec', 'top', 'low']) assert.equal(head.includes(`>${T.t(b)}</span>`), x.badges.includes(b), t.id + b); } } }
+});

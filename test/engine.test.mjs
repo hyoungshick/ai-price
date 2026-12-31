@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Quote, sortItems, clean, ability, curve, EDIT, FIT, NEAR, WORTH, BADGES } from '../web/engine.js'; import { TASKS, CORE, PRESETS, minutesOf, taskById, match, amount, digits, EXAMPLES } from '../web/tasks.js'; import { TEXT } from '../web/i18n.js'; import { ALSO, SAYS } from '../web/presets.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
+import { Quote, sortItems, clean, ability, curve, floor, EDIT, FIT, NEAR, WORTH, BADGES } from '../web/engine.js'; import { TASKS, CORE, PRESETS, minutesOf, taskById, match, amount, digits, EXAMPLES } from '../web/tasks.js'; import { TEXT } from '../web/i18n.js'; import { ALSO, SAYS } from '../web/presets.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
 const cat = JSON.parse(readFileSync(new URL('../web/catalog.json', import.meta.url))), { plans } = JSON.parse(readFileSync(new URL('../web/plans.json', import.meta.url)));
 const M = Object.fromEntries(cat.models.map(m => [m.id, m]));
 const q = (id, o = {}) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: taskById[id].qty, minutes: minutesOf(taskById[id], o.qty || taskById[id].qty), each: taskById[id].each, ...o });
@@ -9,7 +9,7 @@ test('비용을 손으로 셈한 값과 맞춘다', () => {
   const L = { ...m, i: .1, o: .5, long: [1e5, 5, 5] }; assert.ok(Math.abs(new Quote({ models: [L], plans: [], tpl: 'x', steps: [], qty: 1 }).parts({ ...taskById.survey.steps[0], n: [1, 0], in: [2e5, 0] }, L).cost - (2e5 * .5 + 1500 * 2.5) / 1e6) < 1e-9);
   const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .15 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .85 * .2 / 1e6) < 1e-9);
 });
-test('모든 작업에 추천, 품질 우선, 가성비가 있고 추천이 맨 앞에 온다', () => { for (const t of CORE) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of BADGES) assert.equal(!!f(b), b !== 'low' || Math.max(...q(t.id).frontier().map(x => x.p)) >= .5, t.id + b); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
+test('모든 작업에 추천, 품질 우선, 가성비가 있고 추천이 맨 앞에 온다', () => { for (const t of CORE) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of BADGES) assert.ok(f(b), t.id + b); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
 test('고른 조합보다 싸고 나은 조합이 없다', () => { const a = q('sec', { opt: { max: 0 } }); let F = [{ c: 0, p: 1 }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p }; })); for (const x of a.list().filter(x => x.badges.length)) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); });
 test('고른 서비스만 쓰고, 모두 쓰기도 지킨다', () => {
   const svcs = ['claude', 'deepseek'], set = x => new Set(x.pick.map(id => M[id].svc)); for (const x of q('survey', { opt: { svcs } }).list()) for (const s of set(x)) assert.ok(svcs.includes(s));
@@ -92,9 +92,9 @@ test('추천, 품질 우선, 가성비가 화면에 적은 기준 그대로다',
   const pct = x => Math.round(x.p * 100), near = (x, y) => Math.abs(x - y) <= 1e-9 * Math.abs(y) + 1e-15;
   for (const t of CORE) for (const own of [[], ['cmax', 'gpro']]) for (const minP of [0, .7]) {
     const a = q(t.id, { opt: { own, max: 0 } }), l = a.list({ minP }), F = a.frontier().filter(x => pct(x) >= Math.round(minP * 100)), f = b => l.find(x => x.badges.includes(b)); if (!F.length) { assert.equal(l.length, 0); continue; }
-    const top = f('top'), rec = f('rec'), worth = x => WORTH / 100 * Math.log10(Math.max(x.u, 1e-12)) - x.p, fair = F.filter(x => x.p >= .5);
-    assert.equal(pct(top), Math.max(...F.map(pct)), t.id); assert.ok(near(rec.done.u, Math.min(...a.frontier().filter(x => x.p >= Math.min(minP, .5)).map(x => a.finish(x, top).u))), t.id); assert.ok(rec.done.u <= top.done.u + 1e-15, t.id);
-    if (fair.length) assert.ok(near(worth(f('low')), Math.min(...fair.map(worth))), t.id); else assert.ok(!f('low'), t.id);
+    const top = f('top'), rec = f('rec'), worth = x => WORTH / 100 * Math.log10(Math.max(x.u, 1e-12)) - x.p, fair = F.filter(x => x.p >= floor(top));
+    assert.equal(pct(top), Math.max(...F.map(pct)), t.id); assert.ok(near(rec.done.u, Math.min(...a.frontier().filter(x => x.p >= floor(top)).map(x => a.finish(x, top).u))), t.id); assert.ok(rec.done.u <= top.done.u + 1e-15, t.id);
+    assert.ok(near(worth(f('low')), Math.min(...fair.map(worth))), t.id);
     const rest = sortItems(l, 'rec').filter(x => !x.badges.length), band = x => Math.max(0, Math.ceil((pct(top) - pct(x)) / NEAR) - 1); assert.ok(rest.every((x, i) => !i || band(rest[i - 1]) <= band(x)), t.id);
   }
 });
@@ -113,7 +113,7 @@ test('큰 일은 한 번, 작은 일은 하루 한 번으로 보고, 적은 횟�
 test('작업 사전이 온전하다', () => {
   assert.ok(TASKS.length >= 290); assert.equal(new Set(TASKS.map(t => t.id)).size, TASKS.length); for (const i of [0, 1]) assert.equal(new Set(TASKS.map(t => t.name[i])).size, TASKS.length);
   for (const id of [...Object.keys(ALSO), ...Object.keys(SAYS)]) assert.ok(taskById[id], id);
-  for (const t of PRESETS) { const a = q(t.id, { opt: { max: 0 } }), l = a.list(); assert.ok(minutesOf(t, t.qty) >= 1 && l.length && l.some(x => x.badges.includes('rec')), t.id); assert.ok(l.every(x => x.c > 0 && x.c < 2000 && x.p > 0 && x.p < 1), t.id); assert.ok(t.steps.every(s => s.d >= 1 && s.d <= 7.5 && s.out > 0), t.id); }
+  for (const t of PRESETS) { const a = q(t.id, { opt: { max: 0 } }), l = a.list(); assert.ok(minutesOf(t, t.qty) >= 1 && l.length && BADGES.every(b => l.some(x => x.badges.includes(b))), t.id); assert.ok(l.every(x => x.c > 0 && x.c < 2000 && x.p > 0 && x.p < 1), t.id); assert.ok(t.steps.every(s => s.d >= 1 && s.d <= 7.5 && s.out > 0), t.id); }
 });
 test('처음 보는 말도 가까운 작업으로 잇는다', () => {
   const list = readFileSync(new URL('./queries.txt', import.meta.url), 'utf8').trim().split('\n').filter(x => x[0] !== '#').map(x => x.split('|')); let one = 0, five = 0;
