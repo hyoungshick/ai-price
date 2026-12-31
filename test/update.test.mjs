@@ -15,3 +15,5 @@ test('버전이 내려가거나 점수가 사라지거나 새 버전 가격이 �
   const thin = structuredClone(boards); for (const b of ['webdev', 'agent']) thin[b].rows = thin[b].rows.filter(x => !/opus/i.test(x.name)); same(go(table, a, thin));
   const back = go(table, go(none, a).catalog).catalog; assert.equal(opus(back).kept, undefined); assert.equal(doubt(null, opus(a)), '');
 });
+
+test('배포할 때 모든 코드 파일에 같은 판 번호가 붙는다', async () => { const { stamp } = await import('../scripts/stamp.mjs'), fs = await import('node:fs'), dir = new URL('../web/', import.meta.url); for (const f of fs.readdirSync(dir)) if (/\.(js|html)$/.test(f)) { const out = stamp(fs.readFileSync(new URL(f, dir), 'utf8'), 'abc'); assert.doesNotMatch(out, /from '\.\/[^'?]+'|(?:src|href)="[\w-]+\.(?:js|css)"/, f); if (f === 'index.html') assert.match(out, /app\.js\?v=abc/); } });
