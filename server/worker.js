@@ -36,12 +36,18 @@ export class Results extends DurableObject {
   async remove(id) { const key = await sha(id); this.sql.exec(`DELETE FROM vote WHERE id=?`, key); this.sql.exec(`DELETE FROM result WHERE id=?`, key); this.cache = null; }
 }
 
+// 이 주소에서 연 화면만 기록을 남길 수 있다.
+const SITES = ['https://hyoungshick.github.io'];
 export default {
   async fetch(req, env) {
+    const origin = req.headers.get('origin'), own = new URL(req.url).origin, ok = origin === own || SITES.includes(origin), res = req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await this.handle(req, env, ok);
+    if (ok && origin !== own) { res.headers.set('access-control-allow-origin', origin); res.headers.set('access-control-allow-methods', 'GET, POST, DELETE'); res.headers.set('access-control-allow-headers', 'content-type'); } res.headers.set('vary', 'origin'); return res;
+  },
+  async handle(req, env, ok) {
     const { pathname } = new URL(req.url), db = env.RESULTS.get(env.RESULTS.idFromName('all'));
     if (pathname === '/api/stats' && req.method === 'GET') return reply(await db.stats(), 200, 'public, max-age=60');
     if (!pathname.startsWith('/api/results')) return reply({ error: 'not found' }, 404);
-    if (req.headers.get('origin') !== new URL(req.url).origin) return reply({ error: 'origin' }, 403);
+    if (!ok) return reply({ error: 'origin' }, 403);
     if (pathname === '/api/results' && req.method === 'POST') {
       const text = await req.text(); if (text.length > 8000) return reply({ error: 'too large' }, 413);
       let x; try { x = check(JSON.parse(text)); } catch { x = null; }

@@ -1,165 +1,110 @@
-import { Quote, sortItems, clean, ability, at, calls } from './engine.js';
-import { TASKS, EXAMPLES, taskById, match, amount } from './tasks.js';
+// 상태를 쥐고, 누른 것을 받아 상태를 바꾸고, 다시 그린다.
+import { Quote, clean, at } from './engine.js';
+import { TASKS, EXAMPLES } from './tasks.js';
 import { TEXT } from './i18n.js';
+import { Locale, LANGS } from './locale.js';
+import { Disk, Records } from './store.js';
+import { Search, START, MIN_P } from './state.js';
+import { Frame, HomeView, ListView, DetailView, PriceView, GuideView, HistoryView, SERVICES } from './views.js';
 
-const $ = id => document.getElementById(id), esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`), copyOf = x => JSON.parse(JSON.stringify(x));
-const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', grok: 'Grok', mistral: 'Mistral' };
-const known = new Set(TASKS.map(t => t.id));
-
-// 브라우저 저장소. 막혀 있어도 화면은 그대로 돈다.
-const disk = { get(k) { try { return JSON.parse(localStorage.getItem('aiprice.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('aiprice.' + k, JSON.stringify(v)); } catch { /* 저장 없이 계속 */ } } };
-
-// 내 기록은 이 기기에, 익명 통계는 서버에 둔다.
-class Records {
-  constructor() { this.mine = (disk.get('log') || []).map(x => { const c = clean(x, known); return c && { ...c, sent: !!x.sent }; }).filter(Boolean); this.shared = null; }
-  async load(fresh) { try { const r = await fetch('api/stats', fresh ? { cache: 'reload' } : {}); if (r.ok) { const x = await r.json(); if (Array.isArray(x.cells) && Array.isArray(x.calib)) this.shared = x; } } catch { /* 통계 없이 계속 */ } }
-  async add(x) {
-    const send = { id: x.id, tpl: x.tpl, outcome: x.outcome, bad: x.bad, cost: x.cost, est: x.est, steps: x.steps.map(({ kind, d, model, ver }) => ({ kind, d, model, ver })) };
-    let sent = false; try { const r = await fetch('api/results', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(send) }); sent = r.ok || r.status === 409; if (r.status === 409) x.dup = true; } catch { /* 이 기기에는 남긴다 */ }
-    this.mine = [{ ...x, sent: sent && !x.dup }, ...this.mine].slice(0, 300); disk.set('log', this.mine); return sent;
-  }
-  async remove(id) { const x = this.mine.find(m => m.id === id); if (x?.sent) { const r = await fetch('api/results/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error(String(r.status)); } this.mine = this.mine.filter(m => m.id !== id); disk.set('log', this.mine); }
-}
+const $ = id => document.getElementById(id), TPLS = new Set(TASKS.map(t => t.id)), browserLang = /^ko/i.test(navigator.language) ? 'ko' : 'en';
+const storage = () => { try { return window.localStorage; } catch { return null; } };
 
 class App {
-  constructor(catalog, plans) {
-    this.cat = catalog; this.plans = plans.plans; this.planDate = plans.checked; this.byId = Object.fromEntries(catalog.models.map(m => [m.id, m])); this.records = new Records();
-    const s = disk.get('state') || {}, q = new URLSearchParams(location.search).get('lang');
-    this.lang = ['ko', 'en'].includes(q) ? q : ['ko', 'en'].includes(s.lang) ? s.lang : /^ko/i.test(navigator.language) ? 'ko' : 'en';
-    const list = (v, ok) => (Array.isArray(v) ? v.filter(ok) : []);
-    this.f = { svcs: list(s.f?.svcs, x => x in SERVICES), all: !!s.f?.all, max: [0, 1, 2].includes(s.f?.max) ? s.f.max : 2, minP: [60, 70, 80, 90].includes(s.f?.minP) ? s.f.minP : 0, maxC: s.f?.maxC > 0 ? +s.f.maxC : 0, own: list(s.f?.own, x => this.plans.some(p => p.id === x)), cache: s.f?.cache !== false, batch: !!s.f?.batch };
-    this.tab = 'all'; this.sort = 'rec'; this.unit = 'run'; this.view = 'simple'; this.freq = s.freq > 0 ? +s.freq : 1; this.oc = '';
-    this.search(EXAMPLES[this.i][0], false); this.bind(); this.shell(); this.route();
-    this.records.load().then(() => { if (this.records.shared) this.render(); });
+  constructor(catalog, plans, disk, stale) {
+    this.cat = catalog; this.plans = plans.plans.filter(p => p.models.every(id => catalog.models.some(m => m.id === id))); this.planDate = plans.checked; this.byId = Object.fromEntries(catalog.models.map(m => [m.id, m])); this.ids = Object.keys(this.byId); this.disk = disk; this.stale = stale;
+    const me = disk.get('me') || {}, asked = new URLSearchParams(location.search).get('lang');
+    this.mine = { lang: LANGS.includes(asked) ? asked : LANGS.includes(me.lang) ? me.lang : browserLang, own: (Array.isArray(me.own) ? me.own : []).filter(id => this.plans.some(p => p.id === id)), cache: me.cache !== false, batch: !!me.batch };
+    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.search = new Search();
+    Object.assign(this, { page: '', tab: 'all', sort: 'rec', unit: 'run', view: 'simple', outcome: '', message: '', open: '', items: [], scroll: 0 });
+    this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
+    this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
   }
-  get i() { return this.lang === 'ko' ? 0 : 1; }
-  t(k, v = {}) { return TEXT[this.lang][k].replace(/\{(\w+)\}/g, (_, n) => v[n]); }
-  get task() { return taskById[this.tpl]; }
-  // 비용은 언어에 맞춰 원이나 달러로 적는다.
-  money(usd) { if (this.lang === 'en') return '$' + (usd === 0 ? '0' : usd < .01 ? usd.toPrecision(1) : usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); const w = usd * this.cat.rate; return (w === 0 ? '0' : w < 1 ? w.toFixed(2) : w < 100 ? w.toFixed(1) : Math.round(w).toLocaleString('ko-KR')) + '원'; }
-  num(n) { return Math.round(n).toLocaleString('en-US'); }
-  short(n) { return this.lang === 'ko' ? (n >= 1e8 ? (n / 1e8).toFixed(1) + '억' : n >= 1e4 ? this.num(n / 1e4) + '만' : this.num(n)) : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? this.num(n / 1e3) + 'K' : this.num(n); }
-  pct(p) { return Math.round(p * 100) + '%'; }
-  stepName(s) { return s.name || (s.key >= 0 && this.task.steps[s.key]?.label[this.i]) || this.t('newStep'); }
-  keep() { disk.set('state', { lang: this.lang, f: this.f, freq: this.freq }); }
-  quote(own = this.f.own) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: this.tpl, steps: this.steps, qty: this.qty, opt: { ...this.f, own } }); }
-  setTask(id) { this.tpl = id; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...copyOf(s), key, name: '' })); this.qty = amount(this.text, this.task.unit) || this.task.qty; }
-  search(text, go = true) {
-    const m = match(text, this.records.mine); this.text = text; this.none = !!m.none; this.past = !!m.past;
-    if (m.past) this.usePast(m.past, amount(text, taskById[m.past.tpl].unit)); else this.setTask(m.task.id);
-    this.pick = null; this.tab = 'all'; if (go) this.go('');
-  }
-  usePast(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => copyOf(s)); }
-  go(hash) { if (location.hash.slice(1) === hash) this.route(); else location.hash = hash; }
+  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, own, cache: this.mine.cache, batch: this.mine.batch } }); }
+  sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][0], []); return s; }
+  // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
+  go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
+  sync() { if (['list', 'detail'].includes(this.page)) try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
   route() {
-    const h = location.hash.slice(1); this.page = ['detail', 'prices', 'history'].includes(h) ? h : ''; if (this.page === 'detail' && !this.pick) { const best = this.quote().list().find(x => x.badges.includes('rec')); this.pick = best?.pick || this.steps.map(() => this.cat.models[0].id); }
-    this.render(); scrollTo(0, this.page ? 0 : this.y || 0);
+    const before = this.page; this.page = this.search.fromHash(location.hash, Object.keys(SERVICES), this.ids); this.open = this.message = this.outcome = '';
+    if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
   }
-  shell() {
-    document.documentElement.lang = this.lang; document.title = this.t('title'); $('logo').textContent = this.t('title'); $('q').placeholder = this.t('hint'); $('q').setAttribute('aria-label', this.t('hint')); $('go').textContent = this.t('search'); $('nav-prices').textContent = this.t('prices'); $('nav-history').textContent = this.t('history'); $('lang').textContent = this.t('other'); $('lang').lang = this.lang === 'ko' ? 'en' : 'ko'; $('q').value = this.text;
-    $('hints').innerHTML = TASKS.slice(0, -1).map(t => `<option value="${esc(t.name[this.i])}">`).join('');
+  // 고른 모델이 없거나 사라졌으면 추천 조합으로 채운다.
+  fill() { const s = this.search; if (s.pick?.length === s.steps.length && s.pick.every(id => this.byId[id])) return; const best = this.quote().list().find(x => x.badges.includes('rec'))?.pick || this.quote().list()[0]?.pick; s.pick = s.steps.map((_, i) => (this.byId[s.pick?.[i]] ? s.pick[i] : best?.[i] || this.ids[0])); }
+  draw() {
+    const id = document.activeElement?.id, typed = $('q') && document.activeElement === $('q') ? $('q').value : null, main = $('main');
+    document.documentElement.lang = this.locale.lang; document.title = this.page && this.search.text && ['list', 'detail'].includes(this.page) ? `${this.search.text} - ${this.locale.t('title')}` : this.locale.t('title');
+    $('top').innerHTML = this.frame.top(); main.className = this.page ? '' : 'home'; main.innerHTML = (this.stale ? `<p class="sub">${this.locale.t('stale')}</p>` : '') + this.views[this.page].html(); $('foot').innerHTML = this.frame.foot();
+    if (typed != null && $('q')) $('q').value = typed; if (id && id !== 'main') $(id)?.focus({ preventScroll: true });
+    const pop = this.open && $(this.open)?.querySelector('.pop'); if (pop) this.place(pop); this.sync(); this.disk.set('me', this.mine);
   }
-  render() {
-    const id = document.activeElement?.id, show = $('filters')?.classList.contains('show'), top = $('filters')?.scrollTop;
-    $('main').innerHTML = { '': () => this.listPage(), detail: () => this.detailPage(), prices: () => this.pricePage(), history: () => this.historyPage() }[this.page]();
-    if (show && $('filters')) { $('filters').classList.add('show'); $('filters').scrollTop = top; } if (id && id !== 'q') $(id)?.focus({ preventScroll: true }); this.keep();
-  }
-  check(id, on, text, data) { return `<label class="ck"><input type="checkbox" id="${id}" ${data}${on ? ' checked' : ''}>${esc(text)}</label>`; }
-  // 고른 금액 기준에 맞춘 표시값
-  shown(q, x) {
-    if (this.unit === 'tokens') return this.short(this.steps.reduce((a, s, i) => a + q.parts(s, this.byId[x.pick[i]]).tokens, 0));
-    return this.money(this.unit === 'unit' ? x.c / this.qty : this.unit === 'month' ? x.c * this.freq : x.c);
-  }
-  unitName(k) { return { run: this.t('perRun'), unit: this.t('perUnit', { u: this.lang === 'ko' ? '1' + this.task.unit[0] : this.task.unit[2] }), month: this.t('perMonth'), tokens: this.t('tokens') }[k]; }
-  listPage() {
-    const q = this.quote(), f = this.f, items = q.list({ minP: f.minP / 100, maxC: f.maxC ? f.maxC / (this.lang === 'ko' ? this.cat.rate : 1) : Infinity });
-    const kinds = { all: items, mix: items.filter(x => !x.one), one: items.filter(x => x.one) }, rows = this.tab === 'plan' ? [] : sortItems(kinds[this.tab], this.sort); this.items = rows;
-    const tabs = [['all', 'tabAll'], ['mix', 'tabMix'], ['one', 'tabOne'], ['plan', 'tabPlan']], used = new Set(this.cat.models.map(m => m.svc));
-    const chips = [...f.svcs.map(s => [`svc:${s}`, SERVICES[s]]), f.all && f.svcs.length > 1 && ['all', this.t('mustAll')], f.max !== 2 && ['max', `${this.t('mix')} ${this.t('mix' + f.max)}`], f.minP && ['minP', `${this.t('quality')} ${this.t('over', { n: f.minP })}`], f.maxC && ['maxC', `${this.t('budget')} ${this.lang === 'ko' ? this.num(f.maxC) + '원' : '$' + f.maxC}`], ...f.own.map(o => [`own:${o}`, this.plans.find(p => p.id === o).name]), f.batch && ['batch', this.t('batch')]].filter(Boolean);
-    const note = [this.none && this.t('general'), this.past && this.t('past')].filter(Boolean).join(' ');
-    return `<div id="popular" class="row"><span class="sub">${this.t('popular')}</span>${EXAMPLES[this.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div>
-<h1>${esc(this.t('results', { q: `\u201c${this.text}\u201d` }))}</h1>
-<div id="cond" class="row"><label>${this.t('task')} <select id="tpl">${TASKS.map(t => `<option value="${t.id}"${t.id === this.tpl ? ' selected' : ''}>${esc(t.name[this.i])}</option>`).join('')}</select></label><label>${this.t('amount')} <input id="qty" inputmode="numeric" value="${this.qty}"> ${this.task.unit[this.i]}</label><label>${this.t('monthly')} <input id="freq" inputmode="numeric" value="${this.freq}"> ${this.t('times')}</label></div>${note ? `<p class="sub">${note}</p>` : ''}
-<div id="body"><aside id="filters" aria-label="${this.t('filter')}">
-<fieldset><h3>${this.t('service')}</h3>${this.check('svc-all', !f.svcs.length, this.t('all'), 'data-f="svcs"')}${Object.keys(SERVICES).filter(s => used.has(s)).map(s => this.check('svc-' + s, f.svcs.includes(s), SERVICES[s], `data-svc="${s}"`)).join('')}${f.svcs.length > 1 ? this.check('f-all', f.all, this.t('mustAll'), 'data-b="all"') : ''}</fieldset>
-<fieldset><h3>${this.t('mix')}</h3>${[1, 2, 0].map(n => `<label class="ck"><input type="radio" name="max" id="max-${n}" value="${n}"${f.max === n ? ' checked' : ''}>${this.t('mix' + n)}</label>`).join('')}</fieldset>
-<fieldset><h3>${this.t('quality')}</h3>${[0, 60, 70, 80, 90].map(n => `<label class="ck"><input type="radio" name="minP" id="p-${n}" value="${n}"${f.minP === n ? ' checked' : ''}>${n ? this.t('over', { n }) : this.t('all')}</label>`).join('')}</fieldset>
-<fieldset><h3><label for="maxC">${this.t('budget')}</label></h3><input id="maxC" inputmode="decimal" value="${f.maxC || ''}" style="width:120px"> ${this.lang === 'ko' ? '원' : 'USD'}</fieldset>
-<fieldset><h3>${this.t('own')}</h3>${this.plans.map(p => this.check('own-' + p.id, f.own.includes(p.id), p.name, `data-own="${p.id}"`)).join('')}<p class="sub" style="margin:6px 0 0">${this.t('ownNote')}</p></fieldset>
-<fieldset><h3>${this.t('discount')}</h3>${this.check('f-cache', f.cache, this.t('cache'), 'data-b="cache"')}${this.check('f-batch', f.batch, this.t('batch'), 'data-b="batch"')}</fieldset>
-<button id="reset">${this.t('reset')}</button><button id="apply" class="main">${this.t('done')}</button></aside>
-<div><div class="tabs" role="tablist">${tabs.map(([k, n]) => `<button role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${this.tab === k}">${this.t(n)}${k === 'plan' ? '' : ` ${kinds[k].length}`}</button>`).join('')}</div>
-${this.tab === 'plan' ? this.planTable() : `<div class="sort"><div>${[['rec', 'sortRec'], ['low', 'sortLow'], ['top', 'sortTop']].map(([k, n]) => `<button id="sort-${k}" data-sort="${k}" aria-pressed="${this.sort === k}">${this.t(n)}</button>`).join('')}</div><span class="row"><button id="open">${this.t('filter')}${chips.length ? ` ${chips.length}` : ''}</button><label>${this.t('show')} <select id="unit">${['run', 'unit', 'month', 'tokens'].map(k => `<option value="${k}"${this.unit === k ? ' selected' : ''}>${this.unitName(k)}</option>`).join('')}</select></label></span></div>
-<div id="chips" class="row">${chips.map(([k, n]) => `<button data-chip="${k}">${esc(n)} ×</button>`).join('')}</div>
-${rows.length ? rows.map((x, n) => `<button class="item" id="item-${n}" data-item="${n}"><span>${x.badges.map(b => `<span class="badge ${b}">${this.t(b)}</span>`).join('')}<strong>${[...new Set(x.pick)].map(id => esc(this.byId[id].name)).join(' + ')}</strong></span><span class="price"><b class="num">${this.shown(q, x)}</b><span class="sub">${this.t('success', { p: this.pct(x.p) })}</span></span>${x.one ? '' : `<ul>${this.steps.map((s, i) => `<li>${esc(this.stepName(s))} <b>${esc(this.byId[x.pick[i]].name)}</b></li>`).join('')}</ul>`}</button>`).join('') : `<p style="padding-block:30px">${this.t('none')}</p>`}`}</div></div>`;
-  }
-  planTable() {
-    const q = this.quote([]), x = q.list().find(i => i.badges.includes('rec')), code = this.steps.some(s => s.kind === 'code'); if (!x) return `<p style="padding-block:30px">${this.t('none')}</p>`;
-    const rows = this.plans.filter(p => (!p.code || code) && (!this.f.svcs.length || this.f.svcs.includes(p.svc))).map(p => { const weak = this.steps.reduce((a, s) => a * Math.max(...p.models.map(id => q.success(s, this.byId[id]))), 1) < x.p - .1, n = Math.max(1, Math.ceil(p.usd / x.c)); return { p, weak, n, now: !weak && this.freq >= n }; }).sort((a, b) => a.weak - b.weak || a.p.usd - b.p.usd);
-    return `<div class="scroll"><table><thead><tr><th>${this.t('plan')}</th><th>${this.t('planModels')}</th><th></th><th class="r">${this.t('planPrice')}</th></tr></thead><tbody>${rows.map(r => `<tr><td><strong>${r.p.name}</strong></td><td>${r.p.models.map(id => esc(this.byId[id].name)).join(', ')}</td><td class="${r.now ? 'red' : 'sub'}">${r.weak ? this.t('planWeak') : r.now ? this.t('planNow') : this.t('planFrom', { n: this.num(r.n) })}</td><td class="r num"><strong>${this.money(r.p.usd)}</strong></td></tr>`).join('')}</tbody></table></div><p class="sub">${this.t('planBasis', { d: this.planDate })}</p>`;
-  }
-  // 상세 표의 열. 화면, 복사, CSV, JSON 이 같은 정의를 쓴다.
-  columns() {
-    const t = k => this.t(k), n = v => this.num(v), m = v => this.money(v);
-    return [['calls', t('calls'), n, 'token'], ['input', t('input'), n, 'token'], ['cached', t('cached'), n, 'token'], ['output', t('output'), n, 'token'], ['reasoning', t('reasoning'), n, 'token'], ['tokens', t('tokens'), n, 'token'], ['inputCost', t('inputCost'), m, 'cost'], ['cachedCost', t('cachedCost'), m, 'cost'], ['outputCost', t('outputCost'), m, 'cost']].map(([k, name, f, view]) => ({ k, name, f, view }));
-  }
-  data() { const q = this.quote(), rows = this.steps.map((s, i) => { const m = this.byId[this.pick[i]], o = q.option(s, m), p = q.parts(s, m); return { s, m, ...p, ...(o.plan ? { inputCost: 0, cachedCost: 0, outputCost: 0 } : {}), cost: o.c, p: o.p, plan: o.plan }; }), sum = {}; for (const k of ['calls', 'input', 'cached', 'output', 'reasoning', 'tokens', 'inputCost', 'cachedCost', 'outputCost', 'cost']) sum[k] = rows.reduce((a, r) => a + r[k], 0); return { q, rows, sum, p: rows.reduce((a, r) => a * r.p, 1) }; }
-  detailPage() {
-    const { q, rows, sum, p } = this.data(), cols = this.columns().filter(c => this.view === 'all' || c.view === this.view), edit = this.view === 'token' || this.view === 'all', badge = q.list().find(x => x.pick.join() === this.pick.join())?.badges || [], custom = !badge.length && new Set(this.pick).size > 1 && this.edited;
-    const models = this.cat.models.filter(m => !this.f.svcs.length || this.f.svcs.includes(m.svc));
-    return `<p><a href="#" id="back">\u2190 ${this.t('back')}</a></p><div id="detail"><div><div class="row">${badge.map(b => `<span class="badge ${b}" style="margin:0">${this.t(b)}</span>`).join('')}<h1>${esc(custom ? this.t('custom') : [...new Set(this.pick)].map(id => this.byId[id].name).join(' + '))}</h1></div><p class="sub">${esc(this.text)}, ${this.num(this.qty)} ${this.task.unit[this.i]}</p>
-<div class="seg" style="margin-bottom:8px">${[['simple', 'viewSimple'], ['cost', 'viewCost'], ['token', 'viewToken'], ['all', 'viewAll']].map(([k, n]) => `<button id="view-${k}" data-view="${k}" aria-pressed="${this.view === k}">${this.t(n)}</button>`).join('')}</div>
-<div class="scroll"><table id="steps"><thead><tr><th>${this.t('step')}</th><th>${this.t('model')}</th>${edit ? `<th>${this.t('perCall')}</th><th>${this.t('perOut')}</th>` : ''}${cols.map(c => `<th${edit && c.k === 'calls' ? '' : ' class="r"'}>${c.name}</th>`).join('')}<th class="r">${this.t('cost')}</th><th class="r">${this.t('quality')}</th><th></th></tr></thead><tbody>${rows.map((r, i) => {
-      const list = [...new Set([...models, r.m])].map(m => ({ m, o: q.option(r.s, m) })).sort((a, b) => a.o.c - b.o.c || b.o.p - a.o.p);
-      return `<tr data-i="${i}"><td><input class="nm" id="nm${i}" data-e="name" aria-label="${this.t('step')}" value="${esc(this.stepName(r.s))}"></td><td><select id="mo${i}" data-e="model" aria-label="${this.t('model')}">${list.map(x => `<option value="${x.m.id}"${x.m === r.m ? ' selected' : ''}>${esc(x.m.name)}, ${x.o.plan ? this.t('inPlan') : this.money(x.o.c)}, ${this.pct(x.o.p)}</option>`).join('')}</select></td>${edit ? `<td><input id="in${i}" data-e="in" inputmode="numeric" aria-label="${this.t('perCall')}" value="${Math.round(at(r.s.in, this.qty))}"></td><td><input id="ou${i}" data-e="out" inputmode="numeric" aria-label="${this.t('perOut')}" value="${Math.round(r.s.out)}"></td>` : ''}${cols.map(c => edit && c.k === 'calls' ? `<td><input id="n${i}" data-e="n" inputmode="numeric" aria-label="${c.name}" value="${calls(r.s, this.qty)}"></td>` : `<td class="r num">${c.f(r[c.k])}</td>`).join('')}<td class="r num"><strong>${r.plan ? this.t('inPlan') : this.money(r.cost)}</strong></td><td class="r num">${this.pct(r.p)}</td><td class="r"><button data-del="${i}">${this.t('remove')}</button></td></tr>`; }).join('')}</tbody>${cols.length ? `<tfoot><tr><td>${this.t('sum')}</td><td></td>${edit ? '<td></td><td></td>' : ''}${cols.map(c => `<td class="${edit && c.k === 'calls' ? '' : 'r '}num">${c.f(sum[c.k])}</td>`).join('')}<td class="r num">${this.money(sum.cost)}</td><td class="r num">${this.pct(p)}</td><td></td></tr></tfoot>` : ''}</table></div>
-<p><button id="add">${this.t('addStep')}</button></p>
-<section id="fb"><h2>${this.t('ask')}</h2><div class="row">${[['done', 'ok'], ['part', 'part'], ['fail', 'fail']].map(([k, n]) => `<button id="oc-${k}" data-oc="${k}" aria-pressed="${this.oc === k}"${this.oc === k ? ' class="on"' : ''}>${this.t(n)}</button>`).join('')}</div>${this.oc ? `<div class="row" style="margin-top:12px">${this.oc === 'done' ? '' : `<label>${this.t('bad')} <select id="bad"><option value="-1">${this.t('unknown')}</option>${this.steps.map((s, i) => `<option value="${i}">${esc(this.stepName(s))}</option>`).join('')}</select></label>`}<label>${this.t('real')} <input id="real" inputmode="decimal" placeholder="${this.t('optional')}" style="width:100px"></label><button id="save" class="main">${this.t('save')}</button></div><p class="sub">${this.t('shareNote')}</p>` : ''}<p id="msg" class="sub" role="status">${this.msg || ''}</p></section></div>
-<div class="box"><span class="sub">${this.t('perRun')}</span><b class="num">${this.money(sum.cost)}</b><span class="sub">${this.t('range', { a: this.money(sum.cost / q.calib.w), b: this.money(sum.cost * q.calib.w) })}</span><dl><dt>${this.t('quality')}</dt><dd class="num">${this.pct(p)}</dd><dt>${this.unitName('unit')}</dt><dd class="num">${this.money(sum.cost / this.qty)}</dd><dt>${this.t('perMonth')}</dt><dd class="num">${this.money(sum.cost * this.freq)}</dd><dt>${this.t('tokens')}</dt><dd class="num">${this.short(sum.tokens)}</dd><dt>${this.t('rate')}</dt><dd class="num">${this.money(sum.tokens ? sum.cost / sum.tokens * 1e6 : 0)}</dd></dl><button id="copy" class="main">${this.t('copy')}</button><button id="csv">${this.t('csv')}</button><button id="json">${this.t('json')}</button></div></div>`;
-  }
-  pricePage() {
-    const d = this.cat.checked.slice(0, 10), usd = v => '$' + v, fresh = m => { const w = m.was; if (!w) return ''; return `${esc(w.date)} ${w.name !== m.name ? esc(w.name) + ', ' : ''}${usd(w.i)} \u2192 ${usd(m.i)}`; };
-    return `<h1>${this.t('priceTitle')}</h1><p class="sub">${this.t('updated', { d })}</p><div class="scroll"><table><thead><tr><th>${this.t('model')}</th><th>${this.t('service')}</th><th class="r">${this.t('inPrice')}</th><th class="r">${this.t('cachePrice')}</th><th class="r">${this.t('outPrice')}</th><th class="r">${this.t('skill')}</th><th>${this.t('change')}</th></tr></thead><tbody>${this.cat.models.map(m => `<tr><td><strong>${esc(m.name)}</strong></td><td>${SERVICES[m.svc] || esc(m.svc)}</td><td class="r num">${usd(m.i)}</td><td class="r num">${usd(m.c)}</td><td class="r num">${usd(m.o)}</td><td class="r num">${ability(m, 'write').toFixed(1)}, ${ability(m, 'code').toFixed(1)}${m.est ? ` <span class="sub">${this.t('estimate')}</span>` : ''}</td><td class="sub num">${fresh(m)}</td></tr>`).join('')}</tbody></table></div><p class="sub">${this.t('basis')} ${this.t('planBasis', { d: this.planDate })}</p><p class="sub">${this.t('source')}: <a href="https://github.com/BerriAI/litellm">LiteLLM</a> (MIT), <a href="https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset">Arena Leaderboard Dataset</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, ${esc(this.cat.boards.webdev)}), <a href="https://frankfurter.dev">Frankfurter</a></p>`;
-  }
-  historyPage() {
-    const l = this.records.mine; return `<h1>${this.t('history')}</h1>${l.length ? `<div class="scroll"><table id="hist"><thead><tr><th>${this.t('did')}</th><th>${this.t('result')}</th><th>${this.t('combo')}</th><th class="r">${this.t('cost')}</th><th></th></tr></thead><tbody>${l.map(x => `<tr data-id="${esc(x.id)}"><td>${esc(x.task)}<br><span class="sub">${new Date(x.at).toLocaleDateString(this.lang)}</span></td><td>${this.t({ done: 'ok', part: 'part', fail: 'fail' }[x.outcome])}</td><td>${[...new Set(x.steps.map(s => this.byId[s.model]?.name).filter(Boolean))].map(esc).join(' + ')}</td><td class="r num">${this.money(x.cost || x.est)}${x.cost ? ` <span class="sub">${this.t('actual')}</span>` : ''}</td><td class="r"><button data-use>${this.t('use')}</button> <button data-rm>${this.t('del')}</button></td></tr>`).join('')}</tbody></table></div><p id="msg" class="sub" role="status"></p>` : `<p>${this.t('noHistory')}</p>`}`;
-  }
-  table() { const { rows, sum, p } = this.data(), head = [this.t('step'), this.t('model'), ...this.columns().map(c => c.name), this.t('cost'), this.t('quality')].map((x, i) => (i >= 8 && i <= 11 ? `${x} (USD)` : x)), line = (a, b, r, q) => [a, b, ...this.columns().map(c => +r[c.k].toPrecision(6)), +r.cost.toPrecision(6), +q.toFixed(3)]; return [head, ...rows.map(r => line(this.stepName(r.s), r.m.name, r, r.p)), line(this.t('sum'), '', sum, p)]; }
-  download(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-  value(el, min = 0) { const v = parseFloat(el.value.replace(/[,\s$원]/g, '')); return Number.isFinite(v) ? Math.max(min, Math.min(1e9, v)) : min; }
-  changed() { this.msg = ''; this.render(); }
+  // 펼친 칸이 화면 오른쪽을 넘으면 안으로 당긴다.
+  place(pop) { pop.style.left = '0'; const over = pop.getBoundingClientRect().right - document.documentElement.clientWidth + 12; if (over > 0) pop.style.left = -over + 'px'; }
+  // 숫자 칸을 읽는다. 읽을 수 없으면 null 이고 원래 값을 둔다.
+  number(el, min, max = 1e9) { const v = parseFloat(el.value.replace(/[,\s$원]/g, '')); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null; }
   bind() {
-    addEventListener('hashchange', () => this.route());
-    $('find').onsubmit = e => { e.preventDefault(); const v = $('q').value.trim().slice(0, 200); if (v) { $('q').blur(); this.y = 0; this.search(v); } };
-    $('lang').onclick = () => { const old = this.lang; this.lang = old === 'ko' ? 'en' : 'ko'; const n = EXAMPLES[old === 'ko' ? 0 : 1].indexOf(this.text); if (n >= 0) this.text = EXAMPLES[this.i][n]; if (this.f.maxC) this.f.maxC = this.lang === 'ko' ? Math.round(this.f.maxC * this.cat.rate) : +(this.f.maxC / this.cat.rate).toFixed(2); this.shell(); this.changed(); };
-    $('logo').onclick = () => { this.y = 0; };
-    $('main').addEventListener('change', e => this.onChange(e.target)); $('main').addEventListener('click', e => this.onClick(e.target, e));
-    addEventListener('keydown', e => { if (e.key === 'Escape') $('filters')?.classList.remove('show'); });
+    addEventListener('hashchange', () => this.route()); addEventListener('storage', () => { this.records.refresh(); this.draw(); });
+    document.addEventListener('submit', e => { e.preventDefault(); const text = e.target.q?.value.trim(); if (text) this.ask(text); });
+    document.addEventListener('change', e => this.change(e.target)); document.addEventListener('click', e => this.click(e));
+    document.addEventListener('toggle', e => { const d = e.target; if (!d.matches?.('.pills details')) return; if (d.open) { for (const x of document.querySelectorAll('.pills details[open]')) if (x !== d) x.open = false; this.open = d.id; this.place(d.querySelector('.pop')); } else if (this.open === d.id) this.open = ''; }, true);
+    addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'maxC') e.target.blur(); if (e.key === 'Escape' && this.open) { const d = $(this.open); this.close(); d?.querySelector('summary').focus(); } });
   }
-  onChange(el) {
-    const d = el.dataset, f = this.f, flip = (l, v) => (el.checked ? [...l, v] : l.filter(x => x !== v));
-    if (d.svc) f.svcs = flip(f.svcs, d.svc); else if (d.f === 'svcs') f.svcs = []; else if (d.own) f.own = flip(f.own, d.own); else if (d.b) f[d.b] = el.checked; else if (el.name === 'minP' || el.name === 'max') f[el.name] = +el.value; else if (el.id === 'maxC') f.maxC = this.value(el);
-    else if (el.id === 'tpl') { this.setTask(el.value); this.none = this.past = false; } else if (el.id === 'qty') this.qty = Math.round(this.value(el, 1)); else if (el.id === 'freq') this.freq = Math.round(this.value(el, 1)); else if (el.id === 'unit') this.unit = el.value;
-    else if (d.e) { const i = +el.closest('tr').dataset.i, s = this.steps[i]; if (d.e === 'name') s.name = el.value.trim().slice(0, 60); else if (d.e === 'model') { this.pick[i] = el.value; this.edited = true; } else if (d.e === 'out') s.out = this.value(el, 1); else { const v = this.value(el, 1), old = at(s[d.e], this.qty); s[d.e] = old > 0 ? s[d.e].map(x => x * v / old) : [v, 0]; } } else return;
-    if (f.svcs.length < 2) f.all = false; this.changed();
+  close() { const d = this.open && $(this.open); this.open = ''; if (d) d.open = false; }
+  ask(text) { document.activeElement?.blur(); this.search.ask(text, this.records.mine); this.search.filter = { ...this.search.filter }; this.tab = 'all'; this.go('list'); }
+  change(el) {
+    const d = el.dataset, s = this.search, f = s.filter, flip = (l, v) => (el.checked ? [...new Set([...l, v])] : l.filter(x => x !== v)), n = (min, max) => this.number(el, min, max); this.message = '';
+    if (el.id === 'file') return this.import(el.files[0]);
+    if ('all' in d) f.svcs = []; else if (d.svc) f.svcs = flip(f.svcs, d.svc); else if ('must' in d) f.all = el.checked; else if (d.own) this.mine.own = flip(this.mine.own, d.own); else if (d.me) this.mine[d.me] = el.checked;
+    else if (el.name === 'max') f.max = +el.value; else if (el.name === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = (n(0) || 0) / (this.locale.lang === 'ko' ? this.cat.rate : 1);
+    else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') this[el.id] = el.value;
+    else if (d.e) this.step(+el.closest('tr').dataset.i, d.e, el, n); else return;
+    if (f.svcs.length < 2) f.all = false; this.draw();
   }
-  async onClick(el, e) {
-    const b = el.closest('button,a'); if (!b) return; const d = b.dataset;
-    if ('ex' in d) { $('q').value = b.textContent; this.search(b.textContent); } else if (d.tab) { this.tab = d.tab; this.render(); } else if (d.sort) { this.sort = d.sort; this.render(); } else if (d.view) { this.view = d.view; this.render(); }
-    else if (d.item) { this.y = scrollY; this.pick = [...this.items[+d.item].pick]; this.edited = false; this.oc = this.msg = ''; this.go('detail'); }
-    else if (d.chip) { const [k, v] = d.chip.split(':'), f = this.f; if (k === 'svc') f.svcs = f.svcs.filter(x => x !== v); else if (k === 'own') f.own = f.own.filter(x => x !== v); else f[k] = { all: false, batch: false, max: 2 }[k] ?? 0; if (f.svcs.length < 2) f.all = false; this.render(); }
-    else if (b.id === 'reset') { this.f = { svcs: [], all: false, max: 2, minP: 0, maxC: 0, own: [], cache: true, batch: false }; this.render(); } else if (b.id === 'open') { $('filters').classList.add('show'); $('svc-all').focus(); } else if (b.id === 'apply') { $('filters').classList.remove('show'); $('open')?.focus(); }
-    else if (d.del) { this.steps.splice(+d.del, 1); this.pick.splice(+d.del, 1); this.edited = true; this.changed(); } else if (b.id === 'add') { this.steps.push({ key: -1, name: '', kind: 'write', d: 5, n: [1, 0], in: [3000, 0], out: 1000, cache: 0, live: 0 }); this.pick.push(this.pick[this.pick.length - 1] || this.quote().allowed[0].id); this.edited = true; this.changed(); $('nm' + (this.steps.length - 1)).select(); }
-    else if (d.oc) { this.oc = d.oc; this.changed(); } else if (b.id === 'save') await this.save(b);
-    else if (b.id === 'copy') { const { sum, p } = this.data(), text = [`${this.text} (${this.num(this.qty)} ${this.task.unit[this.i]})`, ...this.steps.map((s, i) => `- ${this.stepName(s)}: ${this.byId[this.pick[i]].name}`), `${this.t('cost')}: ${this.money(sum.cost)}`, `${this.t('quality')}: ${this.pct(p)}`].join('\n'); try { await navigator.clipboard.writeText(text); b.textContent = this.t('copied'); } catch { b.textContent = this.t('copyFail'); } setTimeout(() => { b.textContent = this.t('copy'); }, 1800); }
-    else if (b.id === 'csv') this.download('ai-quote.csv', 'text/csv', '\ufeff' + this.table().map(r => r.map(v => { v = String(v); if (/^[=+\-@\t]/.test(v) && !Number.isFinite(+v)) v = `'${v}`; return `"${v.replace(/"/g, '""')}"`; }).join(',')).join('\r\n'));
-    else if (b.id === 'json') { const { rows, sum, p } = this.data(); this.download('ai-quote.json', 'application/json', JSON.stringify({ task: this.text, type: this.tpl, amount: this.qty, checked: this.cat.checked, currency: 'USD', steps: rows.map(({ s, m, plan, ...r }) => ({ step: this.stepName(s), model: m.name, plan, ...r })), total: { ...sum, p } }, null, 2)); }
-    else if ('use' in d || 'rm' in d) { const x = this.records.mine.find(m => m.id === b.closest('tr').dataset.id); if (!x) return; if ('use' in d) { this.text = x.task; this.none = this.past = false; this.usePast(x); this.pick = x.steps.map(s => (this.byId[s.model] ? s.model : this.cat.models[0].id)); this.edited = false; this.oc = this.msg = ''; $('q').value = x.task; this.go('detail'); } else if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.t('delSure'); } else { b.disabled = true; try { await this.records.remove(x.id); await this.records.load(true); this.render(); } catch { b.disabled = false; $('msg').textContent = this.t('delFail'); } } }
+  step(i, what, el, n) {
+    const s = this.search, st = s.steps[i]; if (what === 'model') { s.pick[i] = el.value; return; } s.own = true;
+    if (what === 'name') st.name = el.value.trim().slice(0, 60); else if (what === 'kind') st.kind = el.value; else if (what === 'd') st.d = +el.value; else { const v = n(1); if (v == null) return; if (what === 'out') st.out = v; else { const old = at(st[what], s.qty); st[what] = old > 0 ? st[what].map(x => x * v / old) : [v, 0]; } }
   }
+  async click(e) {
+    const el = e.target; if (this.open && !el.closest('.pills details')) this.close(); const b = el.closest('button,a'); if (!b) return; const d = b.dataset, s = this.search;
+    if ('ex' in d) this.ask(b.textContent); else if (d.tab) { this.tab = d.tab; this.draw(); } else if (d.view) { this.view = d.view; this.draw(); }
+    else if (d.item) { this.scroll = scrollY; s.pick = [...this.items[+d.item].pick]; this.go('detail'); }
+    else if (d.del) { s.steps.splice(+d.del, 1); s.pick.splice(+d.del, 1); s.own = true; this.draw(); }
+    else if (d.oc) { this.outcome = d.oc; this.message = ''; this.draw(); }
+    else if ('use' in d || 'rm' in d) await this.record(b);
+    else await this[{ lang: 'swap', reset: 'reset', reset2: 'reset', back: 'toList', add: 'addStep', save: 'save', share: 'share', copy: 'copy', csv: 'csv', json: 'json', export: 'export', import: 'pickFile' }[b.id]]?.(b, e);
+  }
+  swap() { const old = this.locale.i; this.mine.lang = LANGS[1 - old]; this.locale = new Locale(this.mine.lang, this.cat.rate); const n = EXAMPLES[old].indexOf(this.search.text); if (n >= 0) this.search.text = EXAMPLES[1 - old][n]; this.message = ''; this.draw(); }
+  reset() { this.search.filter = { ...START, svcs: [] }; Object.assign(this.mine, { own: [], cache: true, batch: false }); this.open = ''; this.draw(); }
+  toList(_, e) { e.preventDefault(); this.go('list'); }
+  addStep() { const s = this.search; s.steps.push({ key: -1, name: '', kind: 'write', d: 5, n: [1, 0], in: [3000, 0], out: 1000, cache: 0, live: 0 }); s.pick.push(s.pick.at(-1) || this.ids[0]); s.own = true; this.draw(); $('name' + (s.steps.length - 1))?.select(); }
+  async clip(b, key, text) { let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; } b.textContent = this.locale.t(ok ? 'copied' : 'copyFail'); setTimeout(() => { if (b.isConnected) b.textContent = this.locale.t(key); }, 1800); }
+  share(b) { return this.clip(b, 'share', location.href); }
+  copy(b) { return this.clip(b, 'copy', this.detail.text()); }
+  file(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+  csv() { this.file('ai-cost.csv', 'text/csv', this.detail.csv()); }
+  json() { this.file('ai-cost.json', 'application/json', this.detail.json()); }
+  export() { this.file('ai-cost-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine }, null, 1)); }
+  pickFile() { $('file').click(); }
+  async import(file) { let n = -1; try { if (file && file.size < 5e6) n = this.records.merge(JSON.parse(await file.text()).records); } catch { /* 아래에서 알린다 */ } this.message = this.locale.t(n < 0 ? 'importFail' : 'imported', { n }); this.draw(); }
   async save(b) {
-    if (!this.steps.length) return; b.disabled = true; const q = this.quote([]), est = this.steps.reduce((a, s, i) => a + q.parts(s, this.byId[this.pick[i]], true).cost, 0);
-    const x = clean({ id: crypto.randomUUID(), task: this.text, tpl: this.tpl, qty: this.qty, outcome: this.oc, bad: this.oc === 'done' ? -1 : +$('bad').value, cost: this.value($('real')), est, at: Date.now(), steps: this.steps.map((s, i) => ({ ...s, model: this.pick[i], ver: this.byId[this.pick[i]].ver })) }, known);
-    const sent = await this.records.add(x); this.oc = ''; this.msg = this.t(sent ? 'saved' : 'savedLocal'); if (sent) await this.records.load(true); this.render();
+    const s = this.search, q = this.quote([]), est = s.steps.reduce((a, x, i) => a + q.parts(x, this.byId[s.pick[i]], true).cost, 0); b.disabled = true;
+    const x = clean({ id: newId(), task: s.text || s.task.name[this.locale.i], tpl: s.tpl, qty: s.qty, outcome: this.outcome, bad: this.outcome === 'done' ? -1 : +$('bad').value, cost: this.number($('real'), 0) || 0, est, at: Date.now(), steps: s.steps.map((st, i) => ({ ...st, model: s.pick[i], ver: this.byId[s.pick[i]].ver })) }, TPLS);
+    const r = await this.records.add(x); if (r.local || r.sent) this.outcome = ''; this.message = this.locale.t(!r.local ? 'saveFail' : !this.records.api ? 'savedLocal' : r.sent ? 'savedShared' : 'notShared'); this.draw();
+  }
+  async record(b) {
+    const x = this.records.mine.find(m => m.id === b.closest('tr').dataset.id); if (!x) return;
+    if ('use' in b.dataset) { this.search.text = x.task; this.search.reuse(x); this.fill(); return this.go('detail'); }
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.locale.t('delSure'); return; } b.disabled = true;
+    try { await this.records.remove(x.id); this.message = ''; } catch { this.message = this.locale.t('delFail'); } this.draw();
   }
 }
-try { const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r.json(); }; const [c, p] = await Promise.all([get('catalog.json'), get('plans.json')]); window.app = new App(c, p); }
-catch (e) { console.error(e); $('main').textContent = TEXT[/^ko/i.test(navigator.language) ? 'ko' : 'en'].loadFail; }
+const newId = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0')).join('');
+// Cloudflare 에 올린 화면은 같은 주소의 통계를, 다른 곳은 stats 에 적은 주소를 쓴다.
+function statsUrl() { const set = document.querySelector('meta[name=stats]')?.content; if (set) return set.replace(/\/*$/, '/'); return /(^|\.)workers\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !location.search.includes('local') ? 'api/' : ''; }
+const sound = c => c?.models?.length > 5 && c.rate > 0 && Number.isFinite(Date.parse(c.checked)) && c.boards && c.models.every(m => m.id && m.svc && m.name && m.i > 0 && m.o > 0 && m.c >= 0 && m.cap && Object.keys(m.cap).length);
+async function start() {
+  const disk = new Disk(storage()), get = async (u, ok) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${u} ${r.status}`); const x = await r.json(); if (!ok(x)) throw new Error(u); return x; };
+  let data, stale = false; try { data = await Promise.all([get('catalog.json', sound), get('plans.json', p => Array.isArray(p.plans))]); disk.set('last', data); } catch (e) { console.error(e); data = disk.get('last'); stale = true; }
+  if (!Array.isArray(data) || !sound(data[0])) { $('main').textContent = TEXT[browserLang].loadFail; return; } window.app = new App(...data, disk, stale);
+}
+start();

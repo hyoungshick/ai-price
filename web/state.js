@@ -1,0 +1,33 @@
+// 무엇을 어떤 조건으로 비교하는지. 주소에 그대로 담겨 새로고침, 뒤로 가기, 링크 보내기가 모두 된다.
+import { KINDS, clean } from './engine.js';
+import { TASKS, taskById, match, amount } from './tasks.js';
+export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
+export const MIN_P = [0, 50, 60, 70, 80, 90];
+export const START = { svcs: [], all: false, max: 2, minP: 50, maxC: 0 };
+const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
+export class Search {
+  constructor() { this.text = ''; this.filter = { ...START }; this.freq = 1; this.setTask('general'); }
+  get task() { return taskById[this.tpl]; }
+  get edited() { return !!this.own; }
+  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.own = this.past = this.none = false; }
+  ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; } }
+  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.own = this.past = true; this.none = false; }
+  toHash(page) {
+    if (!['list', 'detail'].includes(page)) return page; const f = this.filter, p = new URLSearchParams({ q: this.text, t: this.tpl, n: this.qty });
+    if (this.freq > 1) p.set('f', this.freq); if (f.svcs.length) p.set('s', f.svcs.join('.')); if (f.all) p.set('all', 1); if (f.max !== START.max) p.set('max', f.max); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
+    if (page === 'detail' && this.pick) p.set('m', this.pick.join('.'));
+    if (this.own) p.set('e', JSON.stringify(this.steps.map(s => [s.key, s.name, KINDS.indexOf(s.kind), s.d, ...s.n, ...s.in, s.out, s.cache, s.live].map(v => (typeof v === 'number' ? +v.toPrecision(12) : v))))); if (this.none) p.set('g', 1);
+    return page + '?' + p;
+  }
+  // 주소를 읽는다. 조건이 없는 주소면 지금 상태를 그대로 둔다. 보여 줄 쪽 이름을 돌려준다.
+  fromHash(hash, svcs, ids) {
+    const [name, query = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), page = PAGES.includes(name) ? name : ''; if (!['list', 'detail'].includes(page)) return page;
+    const p = new URLSearchParams(query); if (!TPLS.has(p.get('t'))) return this.text ? page : '';
+    const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
+    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, 1)); this.none = p.has('g');
+    const s = [...new Set((p.get('s') || '').split('.'))].filter(x => svcs.includes(x)), max = n('max', 0, 2, START.max), minP = n('p', 0, 90, START.minP);
+    this.filter = { svcs: s, all: p.has('all') && s.length > 1, max: [0, 1, 2].includes(max) ? max : 2, minP: MIN_P.includes(minP) ? minP : 50, maxC: n('c', 0, 1e9, 0) };
+    if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
+    const m = (p.get('m') || '').split('.'); this.pick = m.length === this.steps.length && m.every(x => ids.includes(x)) ? m : null; return page;
+  }
+}

@@ -1,21 +1,20 @@
-# AI 조합 견적 (AI Combo Quotes)
+# AI 비용 비교 (AI Cost Compare)
 
-할 일을 검색하면 단계별 AI 모델 조합과 비용을 가격비교 사이트처럼 보여 줍니다. 한국어와 영어를 지원하고, 무료이며 로그인이 없습니다.
+할 일을 적으면 어떤 AI로 얼마에 할 수 있는지 비교해 줍니다. 여러 모델을 섞어 쓰는 조합, 모델 하나만 쓰는 경우, 구독 요금제를 함께 견줍니다. 무료이고 로그인이 없으며 한국어와 영어를 지원합니다.
 
-Search for a task and compare AI model combinations by cost and expected success. Korean and English, free, no sign-in.
+Describe a task and see which AI can do it, and for how much. Free, no sign-in, in Korean and English.
 
-## Cloudflare에 올리기
+**비용과 성공률은 추정치입니다.** 예상 성공률은 같은 일을 100번 맡겼을 때 다시 시키거나 크게 고치지 않고 바로 쓸 수 있는 결과가 몇 번 나올지를 어림한 값입니다. 계산 방법은 화면의 "추정 방법"에 있습니다.
 
-처음 한 번만 하면 되고, 그 뒤로는 `main`이 바뀔 때마다 저절로 배포됩니다.
+## 공개하기
 
-1. [Cloudflare](https://dash.cloudflare.com)에서 **Workers & Pages > Create application > GitHub**를 누르고 `ai-price` 저장소를 고릅니다.
-2. 이름을 `ai-price` 그대로 두고 **Deploy**를 누릅니다. 이름은 `wrangler.jsonc`의 `name`과 같아야 합니다.
+**GitHub Pages**: 저장소 **Settings > Pages > Source**를 **GitHub Actions**로 바꾸면 `main`이 바뀔 때마다 배포됩니다. 이 경우 결과 기록은 쓰는 브라우저에만 남습니다.
 
-따로 만들 데이터베이스나 넣을 비밀값은 없습니다.
+**결과 통계 모으기(선택)**: 여러 사람의 기록을 추천에 쓰려면 [Cloudflare](https://dash.cloudflare.com)의 **Workers & Pages > Create application > GitHub**에서 이 저장소를 `ai-price`라는 이름으로 배포하고, 생긴 주소에 `/api/`를 붙여 `web/index.html`의 `<meta name="stats">`에 적습니다. 데이터베이스나 비밀값은 필요 없습니다.
 
 ## 자동 갱신
 
-`.github/workflows/update.yml`이 6시간마다 아래 자료를 받아 `web/catalog.json`을 고치고 올립니다. 그러면 Cloudflare가 새로 배포합니다.
+`.github/workflows/update.yml`이 6시간마다 아래 자료를 받아 `web/catalog.json`을 고치고 올립니다. 그러면 화면이 새로 배포됩니다.
 
 | 자료 | 출처 |
 |---|---|
@@ -29,16 +28,18 @@ Search for a task and compare AI model combinations by cost and expected success
 
 ## 저장하는 것
 
-서버에는 작업 종류, 단계별 모델, 결과, 비용 비율만 익명으로 남깁니다. 검색어는 보내지 않고, 내 기록은 쓰는 기기에만 있습니다. 같은 곳에서 같은 조합은 하루 한 번, 모두 합쳐 하루 30번까지만 받습니다. 이를 세는 데 쓰는 IP 해시는 날마다 바뀌며 다음 기록이 들어올 때 지워집니다.
+기록은 쓰는 브라우저에 있고 파일로 옮길 수 있습니다. 통계 서버를 연결한 경우에만 작업 종류, 단계별 모델, 결과, 비용 비율을 익명으로 보냅니다. 적은 내용은 보내지 않습니다. 서버는 같은 곳에서 같은 조합을 하루 한 번, 모두 합쳐 하루 30번까지만 받으며, 이를 세는 데 쓰는 IP 해시는 날마다 바뀌고 다음 기록이 들어올 때 지워집니다.
 
 ## 구조
 
-- `web/engine.js` 계산과 추천, `web/tasks.js` 작업 템플릿, `web/i18n.js` 두 언어 문구, `web/app.js` 화면
-- `server/` 완수 통계를 맡는 Worker와 Durable Object
-- `scripts/` 자료 갱신, `test/` 시험
+- `web/engine.js` 계산과 추천, `web/tasks.js` 작업 템플릿, `web/i18n.js`와 `web/locale.js` 두 언어
+- `web/state.js` 주소에 담는 상태, `web/store.js` 기록, `web/views.js` 화면, `web/app.js` 조작
+- `server/` 결과 통계(선택), `scripts/` 자료 갱신, `test/` 시험
 
 ```
 npm install
 npm test
 npm run dev
 ```
+
+Hersoft의 개인 개발 프로그램이며 소개하는 AI 회사와 관계가 없습니다.

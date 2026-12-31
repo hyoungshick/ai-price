@@ -1,0 +1,21 @@
+// 언어, 돈, 수, 때를 적는 방법.
+import { TEXT } from './i18n.js';
+export const LANGS = ['ko', 'en'];
+export class Locale {
+  constructor(lang, rate) { this.lang = lang; this.rate = rate; }
+  get i() { return LANGS.indexOf(this.lang); }
+  t(key, v = {}) { return TEXT[this.lang][key].replace(/\{(\w+)\}/g, (_, n) => v[n]); }
+  money(usd) {
+    if (this.lang === 'en') return '$' + (usd === 0 ? '0' : usd < .01 ? String(+usd.toPrecision(1)) : usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    const w = usd * this.rate; return (w === 0 ? '0' : w < 1 ? w.toFixed(2) : w < 100 ? String(+w.toFixed(1)) : Math.round(w).toLocaleString('ko-KR')) + '원';
+  }
+  // 30건, 기능 5개, 5 features
+  count(n, unit) { return this.lang === 'ko' ? `${unit[5] ? unit[5] + ' ' : ''}${this.num(n)}${unit[0]}` : `${this.num(n)} ${unit[n === 1 ? 2 : 1]}`; }
+  num(n) { return Math.round(n).toLocaleString('en-US'); }
+  // 큰 수를 줄여 적는다. 274만, 2.7M
+  short(n) { const f = (v, u) => (v >= 100 ? this.num(v) : String(+v.toFixed(1))) + u; return this.lang === 'ko' ? (n >= 1e8 ? f(n / 1e8, '억') : n >= 1e4 ? f(n / 1e4, '만') : this.num(n)) : n >= 1e9 ? f(n / 1e9, 'B') : n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e3 ? f(n / 1e3, 'K') : this.num(n); }
+  pct(p) { return Math.round(p * 100) + '%'; }
+  when(iso) { return new Date(iso).toLocaleString(this.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  ago(iso, now = Date.now()) { const m = Math.max(0, Math.floor((now - Date.parse(iso)) / 6e4)); return m < 1 ? this.t('justNow') : m < 60 ? this.t('minAgo', { n: m }) : m < 2880 ? this.t('hourAgo', { n: Math.floor(m / 60) }) : this.t('dayAgo', { n: Math.floor(m / 1440) }); }
+  day(iso) { return new Date(iso + (iso.length === 10 ? 'T00:00' : '')).toLocaleDateString(this.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' }); }
+}

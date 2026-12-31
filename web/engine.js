@@ -8,7 +8,7 @@ export const ability = (m, kind) => {
   if (!w) { const v = Object.values(m.cap); a = v.reduce((p, c) => p + c, 0) / v.length; return Math.max(.5, a - 1.5); } return Math.max(.5, a / w - 1.5 * (1 - w));
 };
 export const at = ([a, b], q) => a + b * q;
-export const calls = (st, q) => Math.max(1, Math.ceil(at(st.n, q) - 1e-9));
+export const calls = (st, q) => Math.max(1, Math.ceil(at(st.n, q) - 1e-6));
 const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);
 const prior = (cap, d) => .985 / (1 + Math.exp(-(cap - d) / .85));
 const DONE = { done: 1, part: .5, fail: 0 };
@@ -46,6 +46,8 @@ export class Quote {
     for (const [tpl, kind, d, model, ver, n, sum] of this.shared.cells) if (model === m.id && kind === st.kind && n > 0) { const w = near(d, tpl, ver) * Math.min(20, n) * .5; a += w * sum / n; b += w; }
     return a / b;
   }
+  // 이 단계와 모델의 추정에 쓰인 실제 기록 수
+  evidence(st, m) { const hit = (kind, model) => kind === st.kind && model === m.id; return this.log.reduce((a, x) => a + (x.steps.some(s => hit(s.kind, s.model)) ? 1 : 0), 0) + this.shared.cells.reduce((a, c) => a + (hit(c[1], c[3]) ? c[5] : 0), 0); }
   planFor(st, m) { const n = calls(st, this.qty); return this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code') && (n <= 30 || (st.kind === 'code' && n <= 500))); }
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
   option(st, m) { const plan = this.planFor(st, m); return { id: m.id, plan: plan?.id, c: plan ? 0 : this.parts(st, m).cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }

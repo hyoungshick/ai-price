@@ -3,19 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI 조합 견적</title>
-<meta name="description" content="할 일을 검색하면 AI 모델 조합과 비용을 비교해 줍니다. Search a task and compare the cost of AI model combinations.">
-<meta name="color-scheme" content="light dark">
+<title>AI 비용 비교</title>
+<meta name="description" content="할 일을 적으면 어떤 AI를 쓰면 얼마가 드는지 비교해 줍니다. Describe a task and compare what each AI would cost.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.workers.dev; form-action 'self'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<!-- 결과 통계를 모으는 Cloudflare 주소. 비워 두면 기록은 쓰는 브라우저에만 남는다. -->
+<meta name="stats" content="">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 비용 비교 | AI Cost Compare">
+<meta property="og:description" content="할 일을 적으면 어떤 AI를 쓰면 얼마가 드는지 비교해 줍니다.">
+<meta property="og:image" content="https://hyoungshick.github.io/ai-price/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#202124" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="engine.js"><link rel="modulepreload" href="tasks.js"><link rel="modulepreload" href="i18n.js"><link rel="modulepreload" href="locale.js"><link rel="modulepreload" href="store.js"><link rel="modulepreload" href="state.js"><link rel="modulepreload" href="views.js">
+<link rel="preload" href="catalog.json" as="fetch" crossorigin><link rel="preload" href="plans.json" as="fetch" crossorigin>
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header><div class="wrap">
-  <a id="logo" href="#">AI 조합 견적</a>
-  <form id="find" role="search"><input id="q" type="search" autocomplete="off" list="hints"><datalist id="hints"></datalist><button id="go">검색</button></form>
-  <nav><a id="nav-prices" href="#prices"></a><a id="nav-history" href="#history"></a><button id="lang" type="button"></button></nav>
-</div></header>
-<main id="main" class="wrap" tabindex="-1"></main>
+<header id="top"></header>
+<main id="main" tabindex="-1"><noscript>JavaScript를 켜야 볼 수 있습니다. Please enable JavaScript.</noscript></main>
+<footer id="foot"></footer>
 </body>
 </html>
