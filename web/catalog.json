@@ -1,11 +1,11 @@
 {
- "checked": "2026-12-31T14:00:00.000Z",
+ "checked": "2026-12-31T14:41:41.767Z",
  "boards": {
-  "text": "2026-12-21",
-  "webdev": "2026-12-23",
-  "agent": "2026-12-18"
+  "text": "2026-12-28",
+  "webdev": "2026-12-29",
+  "agent": "2026-12-28"
  },
- "rate": 1325.9,
+ "rate": 1333.4,
  "models": [
   {
    "id": "opus",
@@ -19,11 +19,11 @@
    "ctx": 1000000,
    "long": null,
    "cap": {
-    "text": 7.2,
-    "webdev": 10,
-    "agent": 9.1
+    "text": 5.1,
+    "webdev": 10.5,
+    "agent": 9.2
    },
-   "est": true
+   "est": false
   },
   {
    "id": "fable",
@@ -37,10 +37,11 @@
    "ctx": 1000000,
    "long": null,
    "cap": {
-    "webdev": 9.1,
-    "agent": 10.3
+    "text": 5.7,
+    "webdev": 9.2,
+    "agent": 10.2
    },
-   "est": true
+   "est": false
   },
   {
    "id": "sonnet",
@@ -54,8 +55,9 @@
    "ctx": 1000000,
    "long": null,
    "cap": {
-    "webdev": 8.2,
-    "agent": 7.5
+    "text": 4.6,
+    "webdev": 8.1,
+    "agent": 8.6
    },
    "est": true
   },
@@ -75,10 +77,11 @@
     5
    ],
    "cap": {
+    "text": 1.2,
     "webdev": 4.2,
-    "agent": 4.2
+    "agent": 4.4
    },
-   "est": true
+   "est": false
   },
   {
    "id": "astra",
@@ -96,7 +99,7 @@
     1.5
    ],
    "cap": {
-    "text": 10,
+    "text": 9.7,
     "webdev": 10.5,
     "agent": 9.4
    },
@@ -118,10 +121,11 @@
     1.5
    ],
    "cap": {
+    "text": 1.9,
     "webdev": 7.8,
     "agent": 6.3
    },
-   "est": true
+   "est": false
   },
   {
    "id": "terra",
@@ -139,10 +143,11 @@
     1.5
    ],
    "cap": {
+    "text": 2.6,
     "webdev": 6.4,
-    "agent": 6.5
+    "agent": 6.6
    },
-   "est": true
+   "est": false
   },
   {
    "id": "luna",
@@ -160,10 +165,11 @@
     1.5
    ],
    "cap": {
+    "text": 1,
     "webdev": 3.9,
-    "agent": 4
+    "agent": 4.1
    },
-   "est": true
+   "est": false
   },
   {
    "id": "carbon",
@@ -177,7 +183,7 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
-    "text": 8.6,
+    "text": 9.4,
     "webdev": 7.9,
     "agent": 8
    },
@@ -195,8 +201,8 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
-    "text": 7.6,
-    "webdev": 8,
+    "text": 8.6,
+    "webdev": 7.9,
     "agent": 8.4
    },
    "est": false
@@ -213,10 +219,11 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
+    "text": 7.2,
     "webdev": 7.8,
-    "agent": 7.4
+    "agent": 7.5
    },
-   "est": true
+   "est": false
   },
   {
    "id": "dsflash",
@@ -230,7 +237,8 @@
    "ctx": 1000000,
    "long": null,
    "cap": {
-    "webdev": 6.6,
+    "text": 3,
+    "webdev": 6.5,
     "agent": 5.2
    },
    "est": true
@@ -247,6 +255,7 @@
    "ctx": 1000000,
    "long": null,
    "cap": {
+    "text": 4.2,
     "webdev": 3.9
    },
    "est": true
@@ -263,10 +272,11 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
-    "webdev": 6.2,
+    "text": 4.5,
+    "webdev": 6.1,
     "agent": 5.2
    },
-   "est": true
+   "est": false
   },
   {
    "id": "kimiflash",
@@ -280,9 +290,11 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
-    "webdev": 8.4
+    "text": 4.6,
+    "webdev": 8.2,
+    "agent": 6.4
    },
-   "est": true
+   "est": false
   },
   {
    "id": "qwenmax",
@@ -297,8 +309,8 @@
    "long": null,
    "cap": {
     "text": 6.2,
-    "webdev": 7.4,
-    "agent": 5.3
+    "webdev": 7.3,
+    "agent": 5.4
    },
    "est": true
   },
@@ -314,6 +326,7 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
+    "text": 1,
     "webdev": 3.5,
     "agent": 4
    },
@@ -349,7 +362,7 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
-    "text": 5.2,
+    "text": 5.3,
     "webdev": 4.6,
     "agent": 3.5
    },
@@ -367,10 +380,11 @@
    "ctx": 1000000,
    "long": null,
    "cap": {
+    "text": 3.5,
     "webdev": 7.3,
-    "agent": 6.1
+    "agent": 6.3
    },
-   "est": true
+   "est": false
   },
   {
    "id": "minimaxflash",
@@ -385,7 +399,7 @@
    "long": null,
    "cap": {
     "webdev": 3.9,
-    "agent": 3.2
+    "agent": 3.3
    },
    "est": true
   },
@@ -405,10 +419,11 @@
     2
    ],
    "cap": {
+    "text": 1.2,
     "webdev": 5.2,
-    "agent": 4.2
+    "agent": 4.3
    },
-   "est": true
+   "est": false
   },
   {
    "id": "mistral",
@@ -422,10 +437,11 @@
    "ctx": 1048576,
    "long": null,
    "cap": {
+    "text": 2.1,
     "webdev": 3.7,
-    "agent": 2.7
+    "agent": 2.8
    },
-   "est": true
+   "est": false
   }
  ]
 }
