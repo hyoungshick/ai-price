@@ -19,6 +19,8 @@ export class Locale {
   fromUsd(v) { return this.lang === 'ko' ? Math.round(v * this.rate) : +v.toFixed(2); }
   num(n) { return Math.round(n).toLocaleString('en-US'); }
   // 큰 수를 줄여 적는다. 274만, 2.7M
+  // 어림한 토큰 수. 잰 값처럼 보이지 않게 앞 두 자리만 남긴다.
+  rough(n) { return this.short(n ? +n.toPrecision(2) : 0); }
   short(n) { const f = (v, u) => (v >= 100 ? this.num(v) : String(+v.toFixed(1))) + u; return this.lang === 'ko' ? (n >= 1e8 ? f(n / 1e8, '억') : n >= 1e4 ? f(n / 1e4, '만') : this.num(n)) : n >= 1e9 ? f(n / 1e9, 'B') : n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e3 ? f(n / 1e3, 'K') : this.num(n); }
   pct(p) { return Math.round(p * 100) + '%'; }
   when(iso) { return new Date(iso).toLocaleString(this.lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }

@@ -78,3 +78,14 @@ test('금액 기준은 값이 서로 다를 때만 고르게 한다', () => { co
 
 test('구독 사용량은 같은 양을 API 로 썼을 때의 금액이다', () => { const pick = ['opus', 'haiku', 'sol', 'opus'], a = q('survey', { qty: 5, opt: { own: ['cpro'] } }), u = a.planUse(pick), api = q('survey', { qty: 5 }); assert.equal(u.length, 1); assert.equal(u[0].plan.id, 'cpro'); assert.ok(Math.abs(u[0].worth + a.total(pick).c - api.total(pick).c) < 1e-9); assert.ok(u[0].tokens > 0); assert.equal(api.planUse(pick).length, 0); });
 test('단계가 하나면 조합 방식을 고르게 하지 않는다', () => { const s = new Search(); s.ask('영어 메일 답장 쓰기', []); assert.deepEqual(s.mixes(cat.models), []); s.ask('논문 리뷰', []); assert.deepEqual(s.mixes(cat.models), ['one', 'svc', 'two']); });
+test('구독으로 모두 추가 비용이 없어도 구독을 덜 쓰는 쪽을 앞세운다', () => {
+  const own = plans.map(p => p.id), use = (a, x) => a.planUse(x.pick).reduce((s, u) => s + u.worth, 0); let split = 0;
+  for (const t of TASKS) {
+    const a = q(t.id, { opt: { own } }), l = a.list(), f = b => l.find(x => x.badges.includes(b)); if (!l.length || l.some(x => x.badges.length && x.c > 0)) continue;
+    assert.ok(use(a, f('low')) <= use(a, f('rec')) + 1e-12 && use(a, f('rec')) <= use(a, f('top')) + 1e-12, t.id); if (f('low') !== f('top')) split++;
+    // 표시가 붙은 조합보다 앞 순서이면서 성공률도 높은 모델이 없다.
+    for (const b of ['rec', 'low', 'top']) assert.ok(!l.some(x => x.u < f(b).u - 1e-15 && x.p > f(b).p + 1e-9), t.id + b);
+  }
+  assert.ok(split > 10);
+});
+test('구독이 없으면 순서를 정하는 값은 실제 비용과 같다', () => { for (const x of q('survey').list()) assert.equal(x.u, x.c); });

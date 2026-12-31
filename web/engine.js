@@ -12,7 +12,10 @@ export const calls = (st, q) => Math.max(1, Math.ceil(at(st.n, q) - 1e-6));
 const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);
 const prior = (cap, d) => .985 / (1 + Math.exp(-(cap - d) / .85));
 const DONE = { done: 1, part: .5, fail: 0 };
-const pareto = list => { list.sort((x, y) => x.c - y.c || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
+// 구독에 든 모델은 추가 비용이 0원이지만 사용 한도를 쓴다. 순서를 정할 때만 API 비용의 백만분의 1을 매겨,
+// 추가 비용이 같으면 구독을 덜 쓰는 쪽이 앞선다. u 는 순서를 정하는 값이고 c 는 실제로 더 내는 돈이다.
+const SHADE = 1e-6;
+const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
 const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 
 // 밖에서 온 이름으로 찾아도 constructor 같은 내장 이름에 걸리지 않는 표
@@ -56,13 +59,13 @@ export class Quote {
   chatable(st, times = 1) { const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return n <= top && n * times <= top * 30; }
   planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
-  option(st, m) { const plan = this.planFor(st, m); return { id: m.id, plan: plan?.id, c: plan ? 0 : this.parts(st, m).cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
+  option(st, m) { const plan = this.planFor(st, m), cost = this.parts(st, m).cost; return { id: m.id, plan: plan?.id, c: plan ? 0 : cost, u: plan ? cost * SHADE : cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
   // 구독으로 하는 단계가 구독마다 얼마나 쓰는지. worth 는 같은 양을 API 로 썼을 때의 금액이다.
   planUse(pick) {
     const by = new Map(); this.steps.forEach((st, i) => { const m = this.byId[pick[i]], plan = this.planFor(st, m); if (!plan) return; const p = this.parts(st, m), u = by.get(plan) || { plan, tokens: 0, worth: 0 }; u.tokens += p.tokens; u.worth += p.cost; by.set(plan, u); });
     return [...by.values()];
   }
-  total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, p: a.p * o.p }; }, { c: 0, p: 1 }); }
+  total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, u: a.u + o.u, p: a.p * o.p }; }, { c: 0, u: 0, p: 1 }); }
   // 비용과 완수율에서 서로 밀리지 않는 조합만 남긴다. max 는 함께 쓸 서비스 수의 한도(0 은 제한 없음)이고,
   // all 이면 고른 서비스를 모두 한 번 이상 쓴다.
   frontier() {
@@ -70,12 +73,12 @@ export class Quote {
     if (this.opt.one) return pareto(this.allowed.map(m => { const pick = this.steps.map(() => m.id); return { ...this.total(pick), pick }; }).filter(x => x.p > 0));
     const { all, svcs } = this.opt, need = all ? svcs : [], max = this.opt.max && Math.max(this.opt.max, need.length); if (need.length > this.steps.length) return [];
     const track = max ? [...new Set(this.allowed.map(m => m.svc))] : need, bitOf = v => (track.includes(v) ? 1 << track.indexOf(v) : 0), must = need.reduce((a, v) => a | bitOf(v), 0), count = x => { let n = 0; for (; x; x &= x - 1) n++; return n; };
-    let F = new Map([[0, [{ c: 0, p: 1, pick: [] }]]]);
+    let F = new Map([[0, [{ c: 0, u: 0, p: 1, pick: [] }]]]);
     for (const st of this.steps) {
       const groups = new Map(), next = new Map();
       for (const m of this.allowed) { const bit = bitOf(m.svc), o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
       for (const [bit, l] of groups) groups.set(bit, pareto(l));
-      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, p: f.p * o.p, pick: [...f.pick, o.id] }); next.set(k, l); }
+      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, u: f.u + o.u, p: f.p * o.p, pick: [...f.pick, o.id] }); next.set(k, l); }
       // 어떤 조건이 들어와도 일의 양이 정해진 한도를 넘지 않게 전체 몫을 나눠 갖는다.
       const cap = Math.max(4, Math.min(600, Math.floor(5000 / next.size)));
       F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > cap) { const g = l.length / cap; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
@@ -86,7 +89,7 @@ export class Quote {
     let F = this.frontier().filter(f => f.p >= minP && f.c <= maxC); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
-      const top = F[F.length - 1].p, cheap = least(F.filter(f => f.p >= Math.min(.6, top * .75)), f => f.c / f.p), rec = F.find(f => f.p >= Math.max(cheap.p, Math.min(.8, top * .92))), best = F.find(f => f.p >= Math.max(rec.p, top - .01));
+      const top = F[F.length - 1].p, cheap = least(F.filter(f => f.p >= Math.min(.6, top * .75)), f => f.u / f.p), rec = F.find(f => f.p >= Math.max(cheap.p, Math.min(.8, top * .92))), best = F.find(f => f.p >= Math.max(rec.p, top - .01));
       add(rec, 'rec'); add(cheap, 'low'); add(best, 'top');
       const pool = F.filter(f => f.p >= cheap.p); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
     }
@@ -98,7 +101,7 @@ const credit = (x, i) => (x.outcome === 'done' ? 1 : x.bad >= 0 ? (x.bad === i ?
 export { credit };
 export function sortItems(items, by) {
   const rank = x => (x.badges.includes('rec') ? 0 : x.badges.includes('low') ? 1 : x.badges.includes('top') ? 2 : x.p >= .6 ? 3 : 4);
-  const f = { rec: (a, b) => rank(a) - rank(b) || a.c / a.p - b.c / b.p, low: (a, b) => a.c - b.c || b.p - a.p, top: (a, b) => b.p - a.p || a.c - b.c }[by];
+  const f = { rec: (a, b) => rank(a) - rank(b) || a.u / a.p - b.u / b.p, low: (a, b) => a.u - b.u || b.p - a.p, top: (a, b) => b.p - a.p || a.u - b.u }[by];
   return [...items].sort(f);
 }
 const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);
