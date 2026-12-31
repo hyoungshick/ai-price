@@ -68,7 +68,7 @@ class App {
     const d = el.dataset, s = this.search, f = s.filter, flip = (l, v) => (el.checked ? [...new Set([...l, v])] : l.filter(x => x !== v)), n = (min, max) => this.number(el, min, max); this.message = '';
     if (el.id === 'file') return this.import(el.files[0]);
     if (d.m || d.svc || 'every' in d) this.setModels(d, el.checked); else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
-    else if (el.id === 'mix') f.mix = el.value; else if (el.id === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
+    else if (el.id === 'mix') f.mix = el.value; else if (el.id === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : START.minP; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
     else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') s.look[el.id] = el.value;
     else if (d.e) this.step(+el.closest('tr').dataset.i, d.e, el, n); else return;
     this.later();

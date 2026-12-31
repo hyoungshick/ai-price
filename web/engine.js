@@ -16,6 +16,9 @@ const DONE = { done: 1, part: .5, fail: 0 };
 // 추가 비용이 같으면 구독을 덜 쓰는 쪽이 앞선다. u 는 순서를 정하는 값이고 c 는 실제로 더 내는 돈이다.
 const SHADE = 1e-6;
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
+// 추천은 최고 성공률과 이만큼(%포인트)까지만 떨어지는 조합에서 고른다. 반은 실패하는 조합에는 가성비를 붙이지 않는다.
+export const NEAR = 5, BADGES = ['rec', 'top', 'low'];
+const FAIR = .5, pct = x => Math.round(x.p * 100);
 const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 
 // 밖에서 온 이름으로 찾아도 constructor 같은 내장 이름에 걸리지 않는 표
@@ -89,8 +92,10 @@ export class Quote {
     let F = this.frontier().filter(f => f.p >= minP && f.c <= maxC); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
-      const top = F[F.length - 1].p, cheap = least(F.filter(f => f.p >= Math.min(.6, top * .75)), f => f.u / f.p), rec = F.find(f => f.p >= Math.max(cheap.p, Math.min(.8, top * .92))), best = F.find(f => f.p >= Math.max(rec.p, top - .01));
-      add(rec, 'rec'); add(cheap, 'low'); add(best, 'top');
+      // 화면에 보이는 %로 견준다. 비용은 모두 재시도까지 넣은 값(비용 ÷ 성공률)이다.
+      const peak = pct(F[F.length - 1]), value = l => least(l, f => f.u / f.p), fair = F.filter(f => f.p >= FAIR);
+      const cheap = value(fair.length ? fair : [F[F.length - 1]]), rec = value(F.filter(f => peak - pct(f) <= NEAR)), best = value(F.filter(f => pct(f) === peak));
+      add(rec, 'rec'); add(best, 'top'); add(cheap, 'low');
       const pool = F.filter(f => f.p >= cheap.p); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
     }
     if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (this.steps.length && t.p > 0 && t.p >= minP && t.c <= maxC) add({ ...t, pick }); }
@@ -99,9 +104,10 @@ export class Quote {
 }
 const credit = (x, i) => (x.outcome === 'done' ? 1 : x.bad >= 0 ? (x.bad === i ? DONE[x.outcome] * .6 : 1) : 1 - (1 - DONE[x.outcome]) / x.steps.length);
 export { credit };
+// 추천순은 표시가 붙은 조합을 먼저 두고, 나머지는 최고 성공률과의 차이를 5%포인트씩 묶어 가까운 묶음부터, 한 묶음 안에서는 싼 것부터 둔다.
 export function sortItems(items, by) {
-  const rank = x => (x.badges.includes('rec') ? 0 : x.badges.includes('low') ? 1 : x.badges.includes('top') ? 2 : x.p >= .6 ? 3 : 4);
-  const f = { rec: (a, b) => rank(a) - rank(b) || a.u / a.p - b.u / b.p, low: (a, b) => a.u - b.u || b.p - a.p, top: (a, b) => b.p - a.p || a.u - b.u }[by];
+  const peak = Math.max(...items.map(pct)), mark = x => { const i = BADGES.findIndex(b => x.badges.includes(b)); return i < 0 ? BADGES.length : i; }, band = x => Math.max(0, Math.ceil((peak - pct(x)) / NEAR) - 1);
+  const f = { rec: (a, b) => mark(a) - mark(b) || band(a) - band(b) || a.u / a.p - b.u / b.p, low: (a, b) => a.u - b.u || b.p - a.p, top: (a, b) => b.p - a.p || a.u - b.u }[by];
   return [...items].sort(f);
 }
 const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Quote, sortItems, clean, ability } from '../web/engine.js'; import { TASKS, taskById, match, amount, digits, EXAMPLES } from '../web/tasks.js'; import { TEXT } from '../web/i18n.js'; import { Search } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
+import { Quote, sortItems, clean, ability, NEAR } from '../web/engine.js'; import { TASKS, taskById, match, amount, digits, EXAMPLES } from '../web/tasks.js'; import { TEXT } from '../web/i18n.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
 const cat = JSON.parse(readFileSync(new URL('../web/catalog.json', import.meta.url))), { plans } = JSON.parse(readFileSync(new URL('../web/plans.json', import.meta.url)));
 const M = Object.fromEntries(cat.models.map(m => [m.id, m]));
 const q = (id, o = {}) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: taskById[id].qty, ...o });
@@ -77,7 +77,7 @@ test('조합 방식마다 정한 만큼만 섞는다', () => { const s = new Sea
 test('금액 기준은 값이 서로 다를 때만 고르게 한다', () => { const s = new Search(); s.ask('파이썬 코드 오류 고치기', []); s.look.unit = 'unit'; assert.ok(!s.units.includes('unit')); assert.equal(s.unit, 'run'); s.qty = 3; assert.equal(s.unit, 'unit'); assert.ok(s.freq > 1); });
 
 test('구독 사용량은 같은 양을 API 로 썼을 때의 금액이다', () => { const pick = ['opus', 'haiku', 'sol', 'opus'], a = q('survey', { qty: 5, opt: { own: ['cpro'] } }), u = a.planUse(pick), api = q('survey', { qty: 5 }); assert.equal(u.length, 1); assert.equal(u[0].plan.id, 'cpro'); assert.ok(Math.abs(u[0].worth + a.total(pick).c - api.total(pick).c) < 1e-9); assert.ok(u[0].tokens > 0); assert.equal(api.planUse(pick).length, 0); });
-test('단계가 하나면 조합 방식을 고르게 하지 않는다', () => { const s = new Search(); s.ask('영어 메일 답장 쓰기', []); assert.deepEqual(s.mixes(cat.models), []); s.ask('논문 리뷰', []); assert.deepEqual(s.mixes(cat.models), ['one', 'svc', 'two']); });
+test('단계가 하나면 조합 방식을 고르게 하지 않는다', () => { const s = new Search(); s.ask('영어 메일 답장 쓰기', []); assert.deepEqual(s.mixes(cat.models), []); s.ask('논문 리뷰', []); assert.deepEqual(s.mixes(cat.models), ['any', 'svc', 'one']); s.ask('논문 100편 요약해서 서베이 초안', []); assert.deepEqual(s.mixes(cat.models), ['any', 'two', 'svc', 'one']); s.filter.models = ['opus', 'haiku']; assert.deepEqual(s.mixes(cat.models), ['any', 'one']); });
 test('구독으로 모두 추가 비용이 없어도 구독을 덜 쓰는 쪽을 앞세운다', () => {
   const own = plans.map(p => p.id), use = (a, x) => a.planUse(x.pick).reduce((s, u) => s + u.worth, 0); let split = 0;
   for (const t of TASKS) {
@@ -89,3 +89,13 @@ test('구독으로 모두 추가 비용이 없어도 구독을 덜 쓰는 쪽을
   assert.ok(split > 10);
 });
 test('구독이 없으면 순서를 정하는 값은 실제 비용과 같다', () => { for (const x of q('survey').list()) assert.equal(x.u, x.c); });
+
+test('추천, 품질 우선, 가성비가 화면에 적은 기준 그대로다', () => {
+  const pct = x => Math.round(x.p * 100), v = x => x.u / x.p;
+  for (const t of TASKS) for (const own of [[], ['cmax', 'gpro']]) for (const minP of [0, .8]) {
+    const a = q(t.id, { opt: { own, max: 0 } }), l = a.list({ minP }), F = a.frontier().filter(x => x.p >= minP), f = b => l.find(x => x.badges.includes(b)), peak = Math.max(...F.map(pct)), low = l => Math.min(...l.map(v)), same = (x, y) => Math.abs(x - y) <= 1e-9 * Math.abs(y);
+    assert.equal(pct(f('top')), peak, t.id); assert.ok(peak - pct(f('rec')) <= NEAR, t.id); assert.ok(same(v(f('rec')), low(F.filter(x => peak - pct(x) <= NEAR))), t.id); assert.ok(same(v(f('low')), low(F.filter(x => x.p >= .5))), t.id);
+    const s = sortItems(l, 'rec'), rest = s.filter(x => !x.badges.length), band = x => Math.max(0, Math.ceil((peak - pct(x)) / NEAR) - 1); assert.ok(s[0].badges.includes('rec')); assert.ok(rest.every((x, i) => !i || band(rest[i - 1]) <= band(x)), t.id);
+  }
+});
+test('처음 조건은 조합 제한 없음, 성공률 80% 이상이고 모든 작업에 결과가 있다', () => { assert.equal(START.mix, 'any'); assert.equal(START.minP, 80); for (const t of TASKS) assert.ok(q(t.id, { opt: { max: 0 } }).list({ minP: .8 }).length, t.id); });

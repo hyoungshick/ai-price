@@ -5,11 +5,11 @@ export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
 export const MIN_P = [0, 50, 60, 70, 80, 90];
 // 목록을 보는 방법. 첫 값이 기본이다.
 export const LOOKS = { tab: ['api', 'plan'], sort: ['rec', 'low', 'top'], unit: ['run', 'unit', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
-// 모델을 어디까지 섞을지. 하나만, 한 서비스 안에서, 두 서비스까지, 제한 없이, 고른 서비스 모두
-export const MIXES = { one: { one: true, max: 1 }, svc: { max: 1 }, two: { max: 2 }, any: { max: 0 }, every: { max: 0, all: true } };
+// 모델을 어디까지 섞을지. 제한 없이, 두 서비스까지, 한 서비스 안에서, 하나만, 고른 서비스 모두
+export const MIXES = { any: { max: 0 }, two: { max: 2 }, svc: { max: 1 }, one: { one: true, max: 1 }, every: { max: 0, all: true } };
 // 한 달 횟수를 적지 않으면 하루 한 번으로 본다.
 export const FREQ = 30;
-export const START = { models: null, mix: 'two', minP: 50, maxC: 0 };
+export const START = { models: null, mix: 'any', minP: 80, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
   constructor() { this.text = ''; this.look = { ...LOOK }; this.filter = { ...START }; this.freq = FREQ; this.setTask('general'); }
@@ -22,7 +22,7 @@ export class Search {
   get unit() { return this.units.includes(this.look.unit) ? this.look.unit : 'run'; }
   // 조합 방식 가운데 지금 결과가 달라질 수 있는 것만 고르게 한다. 단계가 하나면 섞을 것이 없다.
   mixes(models) {
-    const n = this.svcs(models).length, steps = this.steps.length, can = { one: true, svc: true, two: n > 1, any: n > 2 && steps > 2, every: n > 1 && n <= steps };
+    const n = this.svcs(models).length, steps = this.steps.length, can = { any: true, two: n > 2 && steps > 2, svc: n > 1, one: true, every: n > 1 && n <= steps };
     return steps < 2 ? [] : Object.keys(MIXES).filter(k => can[k] || this.filter.mix === k);
   }
   rules(models) { const { mix, ...f } = this.filter; return { ...f, ...MIXES[mix], svcs: f.models || mix === 'every' ? this.svcs(models) : [] }; }
@@ -43,7 +43,7 @@ export class Search {
     const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
     this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, FREQ)); this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
     const minP = n('p', 0, 90, START.minP);
-    const k = ids.filter(x => (p.get('k') || '').split('.').includes(x)); this.filter = { models: k.length && k.length < ids.length ? k : null, mix: Object.hasOwn(MIXES, p.get('mix')) ? p.get('mix') : START.mix, minP: MIN_P.includes(minP) ? minP : 50, maxC: n('c', 0, 1e9, 0) }; if (this.filter.mix === 'every' && this.svcs(models).length < 2) this.filter.mix = START.mix;
+    const k = ids.filter(x => (p.get('k') || '').split('.').includes(x)); this.filter = { models: k.length && k.length < ids.length ? k : null, mix: Object.hasOwn(MIXES, p.get('mix')) ? p.get('mix') : START.mix, minP: MIN_P.includes(minP) ? minP : START.minP, maxC: n('c', 0, 1e9, 0) }; if (this.filter.mix === 'every' && this.svcs(models).length < 2) this.filter.mix = START.mix;
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
     const m = (p.get('m') || '').split('.'); this.pick = m.length === this.steps.length && m.some(x => ids.includes(x)) ? m.map(x => (ids.includes(x) ? x : null)) : null; // 사라진 모델 자리만 비운다
     return page;
