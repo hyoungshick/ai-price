@@ -19,7 +19,7 @@ class App {
     this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
     this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
   }
-  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, svcs: s.filter.models || s.filter.all ? s.svcs(this.cat.models) : [], own, cache: this.mine.cache, batch: this.mine.batch } }); }
+  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.rules(this.cat.models), own, cache: this.mine.cache, batch: this.mine.batch } }); }
   // 내 설정. 바꾼 것만 그때 저장한다. 그리면서 저장하면 두 탭이 서로 덮어쓴다.
   known(list) { const l = Array.isArray(list) ? this.ids.filter(x => list.includes(x)) : []; return l.length && l.length < this.ids.length ? l : null; }
   readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: this.known(me.models), cache: me.cache !== false, batch: !!me.batch }; }
@@ -61,7 +61,7 @@ class App {
     const d = el.dataset, s = this.search, f = s.filter, flip = (l, v) => (el.checked ? [...new Set([...l, v])] : l.filter(x => x !== v)), n = (min, max) => this.number(el, min, max); this.message = '';
     if (el.id === 'file') return this.import(el.files[0]);
     if (d.m || d.svc || 'every' in d) this.setModels(d, el.checked); else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
-    else if (el.id === 'max') { f.all = el.value === 'all'; f.max = f.all ? START.max : +el.value; } else if (el.id === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
+    else if (el.id === 'mix') f.mix = el.value; else if (el.id === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
     else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') s.look[el.id] = el.value;
     else if (d.e) this.step(+el.closest('tr').dataset.i, d.e, el, n); else return;
     this.later();
@@ -69,7 +69,7 @@ class App {
   // 후보 모델은 다음에 와도 그대로 둔다. 하나를 뺀 서비스는 접히지 않게 펼쳐 둔다.
   setModels({ m, svc }, on) {
     const f = this.search.filter, hit = x => (m ? x.id === m : svc ? x.svc === svc : true), list = this.cat.models.filter(x => (hit(x) ? on : this.search.has(x.id))).map(x => x.id); f.models = list.length === this.ids.length ? null : list;
-    if (m) this.folds.set(this.byId[m].svc, true); if (this.search.svcs(this.cat.models).length < 2) f.all = false; this.setMine({ models: f.models });
+    if (m) this.folds.set(this.byId[m].svc, true); if (f.mix === 'every' && this.search.svcs(this.cat.models).length < 2) f.mix = START.mix; this.setMine({ models: f.models });
   }
   step(i, what, el, n) {
     const s = this.search, st = s.steps[i]; if (what === 'model') { s.pick[i] = el.value; return; } s.own = true;
@@ -89,7 +89,7 @@ class App {
   }
   swap() { const old = this.locale.i; this.setMine({ lang: LANGS[1 - old] }); this.locale = new Locale(this.mine.lang, this.cat.rate); const n = EXAMPLES[old].indexOf(this.search.text); if (n >= 0) this.search.text = EXAMPLES[1 - old][n]; this.message = ''; if (!this.page) this.typed = $('q').value; this.draw(); this.typed = null; }
   // 결과가 없을 때 후보 모델만 남기고 걸러 내는 조건을 모두 푼다.
-  loosen() { Object.assign(this.search.filter, { all: false, minP: 0, maxC: 0 }); this.draw(); }
+  loosen() { Object.assign(this.search.filter, { mix: 'any', minP: 0, maxC: 0 }); this.draw(); }
   toList(_, e) { e.preventDefault(); this.go('list'); }
   addStep() { const s = this.search; s.steps.push({ key: -1, name: '', kind: 'write', d: 5, n: [1, 0], in: [3000, 0], out: 1000, cache: 0, live: 0 }); s.pick.push(s.pick.at(-1) || this.ids[0]); s.own = true; this.draw(); $('name' + (s.steps.length - 1))?.select(); }
   async clip(b, key, text) { let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; } b.textContent = this.locale.t(ok ? 'copied' : 'copyFail'); setTimeout(() => { if (b.isConnected) b.textContent = this.locale.t(key); }, 1800); }

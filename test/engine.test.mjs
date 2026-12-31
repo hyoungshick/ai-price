@@ -37,7 +37,7 @@ test('목록 자료가 온전하다', () => { for (const m of cat.models) { asse
 
 const svcs = [...new Set(cat.models.map(m => m.svc))], ids = Object.keys(M), TPLS = new Set(TASKS.map(t => t.id));
 test('주소에 담은 상태가 그대로 돌아온다', () => {
-  const a = new Search(); a.ask('논문 40편 요약해서 "서베이" & 초안?', []); a.freq = 3; a.look = { tab: 'one', sort: 'top', unit: 'tokens' }; a.filter = { models: ['opus', 'haiku', 'dspro'], all: true, max: 0, minP: 70, maxC: 12.5 }; a.steps[0].name = '내 <단계>'; a.steps[0].in = [1234.5, 7]; a.own = true; a.pick = ['opus', 'dsflash', 'sonnet', 'haiku'];
+  const a = new Search(); a.ask('논문 40편 요약해서 "서베이" & 초안?', []); a.freq = 3; a.look = { tab: 'plan', sort: 'top', unit: 'tokens' }; a.filter = { models: ['opus', 'haiku', 'dspro'], mix: 'every', minP: 70, maxC: 12.5 }; a.steps[0].name = '내 <단계>'; a.steps[0].in = [1234.5, 7]; a.own = true; a.pick = ['opus', 'dsflash', 'sonnet', 'haiku'];
   const b = new Search(); assert.equal(b.fromHash('#' + a.toHash('detail'), cat.models), 'detail'); for (const k of ['text', 'tpl', 'qty', 'freq', 'pick', 'filter', 'look']) assert.deepEqual(b[k], a[k], k); assert.deepEqual(b.steps.map(s => [s.name, s.kind, s.d, s.n, s.in, s.out]), a.steps.map(s => [s.name, s.kind, s.d, s.n, s.in, s.out])); assert.equal(b.toHash('detail'), a.toHash('detail'));
   for (const bad of ['#list?t=nope', '#detail', '#list?t=survey&n=abc&e=[[&m=opus&k=x.constructor&max=9&p=33', '#list?t=survey&e=[null]', '#zzz', '#list?t=__proto__', '#detail?t=survey&n=-5&m=constructor.a.b.c']) { const c = new Search(); c.fromHash(bad, cat.models); assert.ok(c.qty >= 1 && c.steps.length && c.filter.models === null, bad); }
 });
@@ -70,3 +70,6 @@ test('모두의 통계는 정해진 무게를 넘지 못한다', () => { const s
 
 test('후보 모델을 고르면 그 모델만 쓴다', () => { const pick = ['opus', 'dsflash', 'kimiflash'], l = q('survey', { opt: { models: pick } }).list(); assert.ok(l.length); for (const x of l) for (const id of x.pick) assert.ok(pick.includes(id)); });
 test('첫 화면의 예시는 모두 알맞은 작업과 분량으로 이어진다', () => { const want = [['mail', 5], ['minutes', 1], ['paper', 10], ['slides', 15], ['data', 1], ['bug', 1]]; for (const list of EXAMPLES) list.forEach((x, i) => { const s = new Search(); s.ask(x, []); assert.deepEqual([s.tpl, s.qty], want[i], x); }); });
+
+test('조합 방식마다 정한 만큼만 섞는다', () => { const s = new Search(); s.ask('논문 100편 요약해서 서베이 초안', []); s.filter.models = ['opus', 'sonnet', 'haiku', 'helium', 'dspro']; const run = mix => { s.filter.mix = mix; return new Quote({ models: cat.models, plans, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: s.rules(cat.models) }).list(); }, svc = x => new Set(x.pick.map(id => M[id].svc)).size;
+  const one = run('one'); assert.ok(one.length && one.every(x => x.one) && one.some(x => x.badges.includes('rec'))); assert.ok(run('svc').every(x => svc(x) === 1)); assert.ok(run('two').every(x => svc(x) <= 2)); assert.ok(run('every').every(x => svc(x) === 3)); assert.ok(run('any').length); assert.ok(s.mixes(cat.models).includes('every')); });

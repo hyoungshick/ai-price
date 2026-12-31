@@ -5,6 +5,7 @@ import { MIN_P, LOOKS } from './state.js';
 export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', grok: 'Grok', mistral: 'Mistral' };
 const SITES = { claude: 'https://claude.ai', chatgpt: 'https://chatgpt.com', gemini: 'https://gemini.google.com', deepseek: 'https://chat.deepseek.com', kimi: 'https://www.kimi.com', qwen: 'https://chat.qwen.ai', glm: 'https://chat.z.ai', minimax: 'https://agent.minimax.io', grok: 'https://grok.com', mistral: 'https://chat.mistral.ai' };
 export const LEVELS = [3, 5, 6.5, 7.5];
+const innerWide = () => globalThis.innerWidth > 700;
 export const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const options = (list, now) => list.map(([v, name]) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(name)}</option>`).join('');
 const REPO = 'https://github.com/hyoungshick/ai-price';
@@ -18,17 +19,15 @@ class View {
   form() { return `<form class="find" role="search"><input id="q" name="q" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" list="hints" placeholder="${this.t('hint')}" aria-label="${this.t('hint')}" value="${esc(this.app.typed ?? (this.app.page ? this.s.text : ''))}"><datalist id="hints">${TASKS.slice(0, -1).map(t => `<option value="${esc(t.name[this.l.i])}">`).join('')}</datalist><button class="main">${this.t('go')}</button></form>`; }
   check(id, on, text, data, some = false) { return `<label class="ck"><input type="checkbox" id="${id}" ${data}${on ? ' checked' : ''}${some ? ' data-some' : ''}><span>${esc(text)}</span></label>`; }
   fold(key, open, label, text = '') { return `<button class="fold" id="fold-${key}" data-fold="${key}" aria-expanded="${open}"${text ? '' : ` aria-label="${esc(label)}"`}>${esc(text)}</button>`; }
-  // 후보 모델. 첫 화면에서는 서비스별로 나란히 펼치고, 결과 화면과 휴대폰에서는 한 줄씩 접어 둔다. 체크를 빼면 비교에서 빠진다.
+  // 후보 모델. 첫 화면과 결과 화면의 같은 자리에 같은 모양으로 둔다. 모델이 많은 서비스는 넓은 화면에서 펼쳐 둔다.
   candidates() {
     const { app, s } = this, on = id => s.has(id), all = app.cat.models, n = all.filter(m => on(m.id)).length, short = (m, l) => { const p = SERVICES[m.svc] + ' ', plain = l.every(x => !x.name.startsWith(p) || /^[a-z]/i.test(x.name.slice(p.length))); return plain && m.name.startsWith(p) ? m.name.slice(p.length) : m.name; };
     return `<div class="head"><h2>${this.t('models')}</h2>${this.check('every', n === all.length, n && n < all.length ? this.t('nModels', { n }) : this.t('all'), 'data-every', n > 0 && n < all.length)}</div><div class="models">${Object.keys(SERVICES).map(k => [k, all.filter(m => m.svc === k)]).filter(([, l]) => l.length).map(([k, l]) => {
-      const c = l.filter(m => on(m.id)).length, some = c > 0 && c < l.length, open = app.folds.get(k) ?? some;
+      const c = l.filter(m => on(m.id)).length, some = c > 0 && c < l.length, open = app.folds.get(k) ?? (some || (l.length > 2 && innerWide()));
       return `<div class="svc${open ? '' : ' folded'}" role="group" aria-label="${SERVICES[k]}"><div class="top">${this.fold(k, open, this.t('modelsOf', { s: SERVICES[k] }))}${this.check('svc-' + k, c === l.length, SERVICES[k], `data-svc="${k}"`, some)}</div><div class="kids">${l.map(m => this.check('m-' + m.id, on(m.id), short(m, l), `data-m="${m.id}" aria-label="${esc(m.name)}"`)).join('')}</div></div>`; }).join('')}</div>`;
   }
   // 셋 중 하나도 성공하기 어려운 조합에는 추천 표시를 붙이지 않는다.
   marks(x) { return x && x.p >= .33 ? x.badges : []; }
-  picked() { const n = this.s.filter.models.length; return n ? this.t('nModels', { n }) : this.t('anyService'); }
-  everyone() { return this.s.filter.models.length ? `<button class="link" id="every" data-every>${this.t('allModels')}</button>` : ''; }
   stepName(s) { return s.name || (s.key >= 0 && this.s.task.steps[s.key]?.label[this.l.i]) || this.t('newStep'); }
   unitName(k) { const u = this.s.task.unit; return { run: this.t('perRun'), unit: this.t('perUnit', { u: this.l.lang === 'ko' ? this.l.count(1, u) : u[2] }), month: this.t('perMonth'), tokens: this.t('tokens') }[k]; }
 }
@@ -37,17 +36,15 @@ export class Frame extends View {
   foot() { return `<div>${['', 'history'].includes(this.app.page) ? `<span>${this.stamp()}</span>` : ''}<a href="#guide">${this.t('guide')}</a><a href="${REPO}">GitHub</a><a href="${REPO}/issues">${this.t('report')}</a></div>`; }
 }
 export class HomeView extends View {
-  html() { return `<h1 class="logo">${this.t('title')}</h1><p class="sub">${this.t('lead')}</p>${this.form()}<div class="ex">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div>
-<section class="pick">${this.candidates()}</section>`; }
+  html() { return `<div class="cols"><aside id="side">${this.candidates()}</aside><div class="hero"><h1 class="logo">${this.t('title')}</h1><p class="sub">${this.t('lead')}</p>${this.form()}<div class="ex">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div></div></div>`; }
 }
 export class ListView extends View {
   shown(q, x) { const u = this.s.look.unit; if (u === 'tokens') return this.l.short(this.s.steps.reduce((a, s, i) => a + q.parts(s, this.app.byId[x.pick[i]]).tokens, 0)); return x.c === 0 ? this.t('free') : this.l.money(u === 'unit' ? x.c / this.s.qty : u === 'month' ? x.c * this.s.freq : x.c); }
   // 왼쪽 칸. 무엇을 비교할지와 어떤 조건으로 거를지를 한 줄씩 둔다.
   side() {
-    const { app, s } = this, f = s.filter, me = app.mine, svcs = s.svcs(app.cat.models), row = (id, name, body) => `<div class="opt"><label for="${id}">${name}</label>${body}</div>`, pick = (id, list, now) => `<select id="${id}">${options(list, now)}</select>`;
+    const { app, s } = this, f = s.filter, me = app.mine, row = (id, name, body) => `<div class="opt"><label for="${id}">${name}</label>${body}</div>`, pick = (id, list, now) => `<select id="${id}">${options(list, now)}</select>`;
     const more = (key, name, set, body) => { const open = app.folds.get(key) ?? set; return `<div class="svc${open ? '' : ' folded'}"><div class="top">${this.fold(key, open, name, name)}</div><div class="kids">${body}</div></div>`; };
     return `<aside id="side"${app.folds.get('side') ? '' : ' class="shut"'}>${this.fold('side', !!app.folds.get('side'), '', this.t('sideOpen'))}<div class="body">${this.candidates()}${s.look.tab === 'plan' ? '' : `<div class="opts">
-${row('max', this.t('mix'), pick('max', [...[1, 2, 0].map(n => [n, this.t('mix' + n)]), ...((svcs.length > 1 && svcs.length <= s.steps.length) || f.all ? [['all', this.t('mustAll')]] : [])], f.all ? 'all' : f.max))}
 ${row('minP', this.t('rate'), pick('minP', MIN_P.map(n => [n, n ? this.t('over', { n }) : this.t('any')]), f.minP))}
 ${row('maxC', this.t('budget'), `<input id="maxC" inputmode="decimal" placeholder="${this.t('any')}" value="${f.maxC ? this.l.fromUsd(f.maxC) : ''}">`)}
 ${more('own', this.t('own'), app.plans.some(p => me.own.includes(p.id)), `<p class="sub">${this.t('ownNote')}</p>` + app.plans.map(p => this.check('own-' + p.id, me.own.includes(p.id), p.name, `data-own="${p.id}"`)).join(''))}
@@ -55,11 +52,11 @@ ${more('sale', this.t('sale'), !me.cache || me.batch, this.check('cache', me.cac
   }
   html() {
     if (this.s.unsupported) return `<h1>${esc(this.s.text)}</h1><p>${this.t('unsupported')}</p><div class="ex" style="justify-content:flex-start">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div>`;
-    const { app, s } = this, { tab, sort, unit } = s.look, f = s.filter, q = app.quote(), items = q.list({ minP: f.minP / 100, maxC: f.maxC || Infinity }), of = { all: items, one: items.filter(x => x.one) }, rows = tab === 'plan' ? [] : sortItems(of[tab], sort); app.items = rows;
+    const { app, s } = this, { tab, sort, unit } = s.look, f = s.filter, q = app.quote(), items = q.list({ minP: f.minP / 100, maxC: f.maxC || Infinity }), rows = tab === 'plan' ? [] : sortItems(items, sort); app.items = rows;
     const mine = app.plans.some(p => app.mine.own.includes(p.id)), note = [s.none ? this.t('general') : s.past ? this.t('past') : '', mine && tab !== 'plan' && s.steps.some(x => !q.chatable(x)) ? this.t('ownMany') : ''].filter(Boolean).join(' ');
     return `<div class="cols">${this.side()}<div><h1>${esc(s.text || s.task.name[this.l.i])}</h1>
-<div id="cond" class="row"><label>${this.t('task')} <select id="tpl">${options(TASKS.map(t => [t.id, t.name[this.l.i]]), s.tpl)}</select></label><label>${this.l.lang === 'ko' && s.task.unit[5] || this.t('amount')} <input id="qty" value="${this.l.num(s.qty)}"> ${s.task.unit[this.l.i]}</label><label>${this.t('monthly')} <input id="freq" value="${this.l.num(s.freq)}"> ${this.t('times')}</label></div>${note ? `<p class="sub">${note}</p>` : ''}
-<div class="tabs">${[['all', 'tabAll'], ['one', 'tabOne'], ['plan', 'tabPlan']].map(([k, n]) => `<button id="tab-${k}" data-tab="${k}" aria-pressed="${tab === k}">${this.t(n)}</button>`).join('')}</div>
+<div id="cond" class="row"><label>${this.t('task')} <select id="tpl">${options(TASKS.map(t => [t.id, t.name[this.l.i]]), s.tpl)}</select></label><label>${this.l.lang === 'ko' && s.task.unit[5] || this.t('amount')} <input id="qty" value="${this.l.num(s.qty)}"> ${s.task.unit[this.l.i]}</label><label>${this.t('monthly')} <input id="freq" value="${this.l.num(s.freq)}"> ${this.t('times')}</label>${tab === 'plan' ? '' : `<label>${this.t('mix')} <select id="mix">${options(s.mixes(app.cat.models).map(k => [k, this.t('mix_' + k)]), f.mix)}</select></label>`}</div>${note ? `<p class="sub">${note}</p>` : ''}
+<div class="tabs">${[['api', 'tabApi'], ['plan', 'tabPlan']].map(([k, n]) => `<button id="tab-${k}" data-tab="${k}" aria-pressed="${tab === k}">${this.t(n)}</button>`).join('')}</div>
 ${tab === 'plan' ? this.plans() : `<div class="row" id="bar"><span class="sub">${this.stamp()}<br>${this.t('estimate')} <a href="#guide">${this.t('estimateLink')}</a></span><span class="row"><select id="sort" aria-label="${this.t('sort')}">${options([['rec', this.t('sortRec')], ['low', this.t('sortLow')], ['top', this.t('sortTop')]], sort)}</select><select id="unit" aria-label="${this.t('show')}">${options(LOOKS.unit.map(k => [k, this.unitName(k)]), unit)}</select></span></div>
 ${rows.map((x, n) => `<button class="item" id="item-${n}" data-item="${n}"><span>${this.marks(x).map(b => `<span class="badge">${this.t(b)}</span>`).join('')}<strong>${this.names(x.pick)}</strong></span><span class="price"><b class="num">${this.shown(q, x)}</b><span class="sub">${this.t('success', { p: this.l.pct(x.p) })}</span></span>${x.one ? '' : `<span class="steps">${s.steps.map((st, i) => `<span>${esc(this.stepName(st))}: ${esc(app.byId[x.pick[i]].name)}</span>`).join('')}</span>`}</button>`).join('') || this.empty()}`}</div></div>`;
   }

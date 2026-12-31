@@ -19,10 +19,10 @@ const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 export const table = list => Object.assign(Object.create(null), Object.fromEntries(list.map(x => [x.id, x])));
 
 export class Quote {
-  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {models, svcs, all, max, own, batch, cache}
+  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {models, svcs, all, one, max, own, batch, cache}
   constructor({ models, plans, log = [], shared, tpl, steps, qty, opt = {} }) {
     Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty });
-    this.opt = { models: null, svcs: [], all: false, own: [], batch: false, cache: true, max: 2, ...opt };
+    this.opt = { models: null, svcs: [], all: false, one: false, own: [], batch: false, cache: true, max: 2, ...opt };
     this.models = models; this.byId = table(models);
     this.allowed = models.filter(m => (!this.opt.models || this.opt.models.includes(m.id)) && (!this.opt.svcs.length || this.opt.svcs.includes(m.svc)));
     this.calib = this.#calib();
@@ -62,6 +62,7 @@ export class Quote {
   // all 이면 고른 서비스를 모두 한 번 이상 쓴다.
   frontier() {
     if (!this.steps.length || !this.allowed.length) return [];
+    if (this.opt.one) return pareto(this.allowed.map(m => { const pick = this.steps.map(() => m.id); return { ...this.total(pick), pick }; }).filter(x => x.p > 0));
     const { all, svcs } = this.opt, need = all ? svcs : [], max = this.opt.max && Math.max(this.opt.max, need.length); if (need.length > this.steps.length) return [];
     const track = max ? [...new Set(this.allowed.map(m => m.svc))] : need, bitOf = v => (track.includes(v) ? 1 << track.indexOf(v) : 0), must = need.reduce((a, v) => a | bitOf(v), 0), count = x => { let n = 0; for (; x; x &= x - 1) n++; return n; };
     let F = new Map([[0, [{ c: 0, p: 1, pick: [] }]]]);
