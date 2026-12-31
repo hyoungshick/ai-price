@@ -1,3 +1,5 @@
+import { GROUPS, GENERIC, ALSO, SAYS } from './presets.js';
+import { Finder, nature } from './find.js';
 // 작업 템플릿과, 적은 말에서 작업과 분량을 알아내는 규칙.
 const s = (ko, en, kind, d, n, i, out, cache = 0, live = 0) => ({ label: [ko, en], kind, d, n, in: i, out, cache, live });
 const U = { week: ['주', 'weeks', 'week', '주차?', '-?weeks?', '주차'], day: ['일', 'days', 'day', '일', '-?days?'], paper: ['편', 'papers', 'paper', '편', 'papers?|articles?'], page: ['쪽', 'pages', 'page', '쪽|페이지|장', '-?pages?|pp'], doc: ['개', 'documents', 'document', '개|건|부|편', 'documents?|docs?|files?|reports?|videos?|articles?', '문서'], hour: ['시간', 'hours', 'hour', '시간', '-?hours?|hrs?|h'], slide: ['장', 'slides', 'slide', '장|쪽|페이지', '-?slides?|pages?'], mail: ['통', 'emails', 'email', '통|건|개', 'e-?mails?|replies'], screen: ['개', 'screens', 'screen', '화면|페이지|개', 'screens?|pages?', '화면'], feat: ['개', 'features', 'feature', '기능', 'features?', '기능'], item: ['건', 'items', 'item', '건|개|줄|장|부|통|명', '(?:items?|e-?mails?|comments?|records?|rows?|receipts?|invoices?|bugs?|issues?|prs?|pull requests?|contracts?|reviews?|tasks?)'], file: ['개', 'files', 'file', '파일', 'files?', '파일'], set: ['개', 'datasets', 'dataset', '개|건', 'datasets?|files?|csvs?', '데이터'], talk: ['건', 'chats', 'chat', '대화|건|명', 'chats?|conversations?|customers?', '대화'], ask: ['개', 'questions', 'question', '질문|건|개', 'questions?|queries', '질문'], topic: ['개', 'topics', 'topic', '주제|개', 'topics?|markets?', '주제'], post: ['편', 'posts', 'post', '편|개', 'posts?|articles?'], quiz: ['문항', 'questions', 'question', '문항|문제|개', 'questions?|problems?'], ep: ['화', 'chapters', 'chapter', '화|편|장', 'chapters?|episodes?'] };
@@ -9,7 +11,7 @@ const TIME = { survey: [120, 40], papersum: [0, 45], paper: [0, 180], proof: [0,
 const EACH = new Set(['app', 'game', 'course', 'papersum', 'paper', 'docsum', 'mail', 'bug', 'review', 'data', 'extract', 'label', 'chat', 'rag', 'research', 'blog', 'story', 'law', 'general']);
 export const minutesOf = (t, qty) => t.time[0] + t.time[1] * (t.each ? 1 : qty);
 const T = (id, ko, en, unit, qty, steps) => ({ id, name: [ko, en], unit: U[unit], qty, steps, time: TIME[id], each: EACH.has(id) });
-export const TASKS = [
+export const CORE = [
   T('survey', '논문 서베이', 'Literature survey', 'paper', 30, [s('논문별 요약', 'Summarize each paper', 'extract', 3, [0, 1], [2e4, 0], 1000), s('주제 분류', 'Group by topic', 'analyze', 5, [1, 0], [2000, 1000], 5000), s('초안 작성', 'Write the draft', 'write', 6.5, [6, 0], [1e4, 300], 4000), s('사실 확인과 검토', 'Check facts and review', 'review', 6.5, [2, 0], [3e4, 300], 3000)]),
   T('papersum', '논문 요약', 'Paper summary', 'paper', 1, [s('요약', 'Summarize', 'extract', 4, [0, 1], [25e3, 0], 1500)]),
   T('paper', '논문 리뷰', 'Paper review', 'paper', 1, [s('내용 파악', 'Read and extract', 'extract', 4, [0, 1], [25e3, 0], 2000), s('장단점 검토', 'Critical review', 'review', 7, [0, 1], [27e3, 0], 3000)]),
@@ -41,6 +43,29 @@ export const TASKS = [
   T('law', '계약서 검토', 'Contract review', 'item', 1, [s('조항 정리', 'List clauses', 'extract', 3.5, [0, 1], [15e3, 0], 2000), s('위험 조항 검토', 'Review risks', 'review', 7.5, [0, 1], [18e3, 0], 3000)]),
   T('general', '일반 작업', 'General task', 'item', 1, [s('계획', 'Plan', 'analyze', 5.5, [1, 0], [3000, 0], 800), s('실행', 'Do', 'write', 5, [0, 3], [5000, 0], 1500), s('검토', 'Review', 'review', 5.5, [0, 1], [6000, 0], 800)])
 ];
+// 작업 사전의 단계 틀. 작은 글 하나, 긴 글, 분석, 비평, 요약, 추출, 분류, 번역, 코드, 고치기, 데이터, 계획, 묻고 답하기, 조사.
+// [기준 시간(분), 단계들]. 단계의 난이도는 가장 어려운 단계와의 차이로 적고, 실제 값은 걸리는 시간으로 정한다. once 는 분량이 늘어도 한 번 하는 단계다.
+const L = { plan: ['구상', 'Plan'], write: ['쓰기', 'Write'], check: ['다듬고 확인', 'Polish and check'], read: ['내용 파악', 'Read and understand'], think: ['분석', 'Analyze'], sum: ['결과 정리', 'Write it up'], judge: ['검토', 'Review'], short: ['요약', 'Summarize'], pull: ['추출', 'Extract'], look: ['일부만 골라 확인', 'Check samples'], sort: ['분류', 'Sort'], tr: ['번역', 'Translate'], design: ['설계', 'Design'], code: ['구현', 'Implement'], test: ['해 보며 고치기', 'Test and fix'], find: ['원인 찾기', 'Find the cause'], fix: ['수정', 'Fix'], run: ['계산과 분석', 'Compute and analyze'], talk: ['묻고 답하기', 'Questions and answers'], search: ['자료 모으기', 'Gather material'] };
+const st = (l, kind, d, n, i, out, more = {}) => ({ l, kind, d, n, i, out, ...more }), CODE = { cache: .85, live: 1 };
+const FRAMES = {
+  W1: [20, [st('write', 'write', 0, 1, 1500, 500)]], T1: [3, [st('tr', 'translate', 0, 1, 300, 80)]], T: [60, [st('tr', 'translate', 0, 1, 2500, 1500), st('check', 'review', -.5, 1, 4000, 800)]],
+  W: [120, [st('plan', 'analyze', -.5, 1, 3000, 900, { once: 1 }), st('write', 'write', 0, 1, 4000, 2000), st('check', 'review', 0, 1, 4000, 1200, { once: 1 })]],
+  A: [300, [st('read', 'extract', -2.5, 2, 12e3, 1500), st('think', 'analyze', 0, 2, 12e3, 3000), st('sum', 'write', -1, 2, 1e4, 3000)]], B: [180, [st('search', 'extract', -2.5, 12, 8000, 500), st('think', 'analyze', 0, 1, 14e3, 2500), st('sum', 'write', -1, 1, 1e4, 2000)]],
+  R: [60, [st('read', 'extract', -2.5, 1, 8000, 800), st('judge', 'review', 0, 1, 1e4, 1500)]], S: [40, [st('short', 'extract', 0, 1, 12e3, 900)]], E: [5, [st('pull', 'extract', 0, 1, 3000, 400), st('look', 'review', 1, .05, 3500, 300)]], L: [3, [st('sort', 'classify', 0, 1, 900, 60)]],
+  P: [60, [st('plan', 'analyze', 0, 1, 2500, 1800)]], Q: [30, [st('talk', 'write', 0, 8, 2500, 350, { cache: .6, live: 1 })]],
+  C1: [120, [st('code', 'code', 0, 6, 12e3, 1200, CODE), st('test', 'code', -.5, 4, 14e3, 700, CODE)]], C: [480, [st('design', 'analyze', .5, 1, 2e4, 4000), st('code', 'code', 0, 30, 5e4, 1500, CODE), st('test', 'code', -.5, 14, 5e4, 1000, CODE), st('judge', 'review', 0, 1, 4e4, 2500)]],
+  F: [60, [st('find', 'code', .5, 10, 35e3, 800, CODE), st('fix', 'code', 0, 6, 4e4, 1000, CODE)]], D: [240, [st('read', 'analyze', -.5, 1, 12e3, 1500), st('run', 'code', 0, 12, 25e3, 1200, CODE), st('sum', 'write', -.5, 1, 12e3, 1800)]]
+};
+// 분량이 쌓여 하나의 결과물이 되는 단위. 나머지는 하나씩 따로 맡긴다.
+const PILE = new Set(['page', 'day', 'quiz']);
+const build = (row, group) => {
+  const [id, frame, min, unit, qty, ko, en, more = ''] = row.split('|'), mins = +min, [base, steps] = FRAMES[frame], u = unit || 'item', pile = PILE.has(u), k = mins / base, top = Math.min(7.5, Math.max(1.5, 3.4 + .63 * Math.log2(mins / 10)));
+  const size = x => Math.round(x * Math.min(4, Math.max(.3, k ** .6)) / 10) * 10;
+  return { ...T(id, ko, en, u, +qty || 1, steps.map(x => { const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n, once = pile && x.once; return s(...L[x.l], x.kind, Math.min(7.5, Math.max(1, +(top + x.d).toFixed(1))), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); })), time: [0, mins], each: !pile, group, more: more.split(';').filter(Boolean) };
+};
+const rows = t => t.trim().split('\n');
+export const PRESETS = GROUPS.flatMap(([ko, en, t]) => rows(t).map(x => build(x, [ko, en]))), GENERICS = rows(GENERIC).map(x => ({ ...build(x, null), generic: true }));
+export const TASKS = [...CORE, ...PRESETS, ...GENERICS];
 // 자주 맡기는 일부터 여러 날 걸리는 큰 일까지, 서로 다른 작업으로 하나씩. 두 언어의 순서를 맞춘다.
 export const EXAMPLES = [['영어 메일 답장 쓰기', '1시간 회의 녹취록 정리', '제주도 3박 4일 여행 계획', '투고 전 논문 원고 검토', '논문 30편 서베이 초안', '한 학기 강의자료 만들기', '일정 관리 앱 개발', '2D 액션 RPG 게임 개발'], ['Reply to an email', 'Notes from a 1-hour meeting', 'Plan a 4-day trip to Tokyo', 'Review my paper before submission', 'Draft a survey of 30 papers', 'Make lecture slides for a semester', 'Build a calendar app', 'Build a 2D action RPG']];
 export const taskById = Object.assign(Object.create(null), Object.fromEntries(TASKS.map(t => [t.id, t])));
@@ -59,7 +84,7 @@ export function amount(text, unit) {
 }
 // 위에서부터 처음 맞는 규칙을 쓴다. 무엇을 하려는지(번역, 분류)가 무엇에 대한 것인지(논문, 메일)보다 먼저다.
 const RULES = [
-  ['none', t => /(그림|이미지|사진|로고|일러스트|노래|음악|작곡|영상|동영상|유튜브|쇼츠|음성|목소리|더빙|받아쓰기|포스터|아이콘|\b(image|picture|photo|logo|illustration|song|music|video|audio|voice|podcast|drawing|poster)s?\b|\b(draw|transcri\w+)\b)/.test(t) && !/(요약|번역|자막|대본|기획|분석|분류|회의|미팅|사이트|서비스|개발|스크립트|summar|translat|subtitle|script|analy|classif|meeting|website|\bapps?\b)/.test(t)],
+  ['none', t => /(그림|이미지|사진|로고|일러스트|노래|음악|작곡|영상|동영상|유튜브|쇼츠|음성|목소리|더빙|받아쓰기|포스터|아이콘|\b(image|picture|photo|logo|illustration|song|music|video|audio|voice|podcast|drawing|poster)s?\b|\b(draw|transcri\w+)\b)/.test(t) && !/(논문|요약|요점|핵심|구독|조회수|번역|자막|가사|프롬프트|이름|제목|lyrics|prompt|title|대본|기획|분석|분류|회의|미팅|사이트|서비스|개발|스크립트|summar|translat|subtitle|script|analy|classif|meeting|website|\bapps?\b)/.test(t)],
   ['trans', /번역|영작|(영문|한글|영어|한국어|일본어|중국어)로|translat|locali[sz]/], ['label', /분류|라벨|태깅|태그|감성|감정 ?분석|스팸|classif|label|\btag|sentiment|spam/],
   ['chat', /챗봇|상담|문의 ?(응대|답변|처리)|chat ?bot|support bot|customer (support|service)/], ['rag', /질의 ?응답|문서 ?검색|사내.*(검색|질문|지식)|\brag\b|q&a|question answering|knowledge base/],
   ['course', t => /(한|\d) ?학기|주차|강좌|semester|\bcourse\b/.test(t) && /강의|수업|강좌|교안|자료|슬라이드|lecture|slides?|course|material/.test(t)],
@@ -76,8 +101,16 @@ const RULES = [
   ['app', /앱|어플|웹 ?서비스|프로그램|게시판|쇼핑몰|개발|코딩|코드|구현|함수|\bapps?\b|software|program|develop|\bcod(e|ing)\b|\bapi\b/], ['docsum', /정리/]
 ];
 // 비슷한 지난 결과가 있으면 그 단계를, 없으면 규칙이 고른 템플릿을 쓴다. unsupported 는 글 모델로 할 수 없는 일이다.
+const says = id => [ALSO[id], SAYS[id]].filter(Boolean).join(';').split(';').filter(Boolean);
+const finder = new Finder([...CORE.filter(t => t.id !== 'general'), ...PRESETS].map(t => [t.id, [...t.name, ...(t.more || []), ...says(t.id)]]));
+// 이보다 가까우면 그 작업으로 보고, 못 미치면 일의 성격만 고른다. SURE 를 넘으면 다른 후보를 보여 주지 않는다.
+export const NEARBY = .3, SURE = .62;
 export function match(text, log = []) {
-  const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x };
-  const t = String(text).toLowerCase(), hit = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0]; if (hit === 'none') return { task: taskById.general, unsupported: true };
-  return hit ? { task: taskById[hit] } : { task: taskById.general, none: true };
+  const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
+  const t = String(text).toLowerCase(), rule = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0]; if (rule === 'none') return { task: taskById.general, unsupported: true, near: [] };
+  // 규칙에 걸린 작업은 조금 앞세운다.
+  const many = rule === 'survey' && amount(t, U.paper) >= 20, l = finder.find(text, 8).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s), first = l[0], near = l.map(x => x.id);
+  if (first && first.s >= NEARBY) return { task: taskById[first.id], near: near.slice(1, 5), sure: first.s >= SURE };
+  if (rule) return { task: taskById[rule], near: near.filter(x => x !== rule).slice(0, 4) };
+  return { task: taskById[nature(text)] || taskById.general, none: true, near: near.slice(0, 4) };
 }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Quote, table } from '../web/engine.js'; import { TASKS } from '../web/tasks.js'; import { Locale } from '../web/locale.js'; import { Search } from '../web/state.js';
+import { Quote, table } from '../web/engine.js'; import { TASKS, CORE, PRESETS } from '../web/tasks.js'; import { Locale } from '../web/locale.js'; import { Search } from '../web/state.js';
 import { HomeView, ListView, DetailView, PriceView, GuideView, HistoryView } from '../web/views.js';
 const read = f => JSON.parse(readFileSync(new URL('../web/' + f, import.meta.url))), cat = read('catalog.json'), sub = read('plans.json');
 const fake = lang => { const a = { cat, plans: sub.plans, planDate: sub.checked, byId: table(cat.models), mine: { lang, own: [], cache: true, batch: false }, locale: new Locale(lang, cat.rate), search: new Search(), records: { mine: [], shared: null, url: '' }, visits: { mine: [] }, view: 'simple', outcome: '', message: '', folds: new Map(), items: [] };
@@ -7,7 +7,7 @@ const fake = lang => { const a = { cat, plans: sub.plans, planDate: sub.checked,
 const sane = (html, where) => { assert.ok(html.length > 50, where); assert.doesNotMatch(html, /undefined|NaN|\[object|Infinity/, where); };
 test('모든 화면과 탭이 두 언어로 그려진다', () => {
   for (const lang of ['ko', 'en']) { const a = fake(lang); for (const V of [HomeView, PriceView, GuideView, HistoryView]) sane(new V(a).html(), lang + V.name);
-    for (const t of TASKS) for (const freq of [1, 300]) { a.search.setTask(t.id); a.search.freq = freq;
+    for (const t of [...CORE, ...PRESETS.filter((_, i) => i % 12 === 0)]) for (const freq of [1, 300]) { a.search.setTask(t.id); a.search.freq = freq;
       for (const tab of ['api', 'plan']) for (const own of [[], sub.plans.map(p => p.id)]) { a.mine.own = own; a.search.look = { ...a.search.look, tab }; sane(new ListView(a).html(), [lang, t.id, tab, freq].join()); }
       a.mine.own = []; a.search.pick = a.quote().list()[0].pick; for (const view of ['simple', 'cost', 'token', 'edit', 'json', 'csv']) { a.view = view; sane(new DetailView(a).html(), [lang, t.id, view].join()); } } }
 });

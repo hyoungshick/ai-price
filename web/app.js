@@ -86,7 +86,7 @@ class App {
     const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset, s = this.search;
     // 화면 안의 이동은 직접 처리한다. 다른 화면에 끼워 넣어도 새 창이 열리지 않는다.
     const to = b.getAttribute('href'); if (to?.startsWith('#') && b.id !== 'back') { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (location.hash.replace(/^#/, '') === to.slice(1)) this.route(); else location.hash = to; return; }
-    if ('ex' in d) this.ask(b.textContent); else if (d.tab) { s.look.tab = d.tab; this.draw(); } else if (d.view) { this.view = d.view; this.draw(); }
+    if ('ex' in d) this.ask(b.textContent); else if (d.near) { s.setTask(d.near); this.go('list'); } else if (d.tab) { s.look.tab = d.tab; this.draw(); } else if (d.view) { this.view = d.view; this.draw(); }
     else if (d.fold) { this.folds.set(d.fold, b.getAttribute('aria-expanded') !== 'true'); this.draw(); }
     else if (d.item) { this.scroll = scrollY; s.pick = [...this.items[+d.item].pick]; this.go('detail'); }
     else if (d.del) { s.steps.splice(+d.del, 1); s.pick.splice(+d.del, 1); s.own = true; this.draw(); $('name' + Math.min(+d.del, s.steps.length - 1))?.focus(); }

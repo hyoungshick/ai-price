@@ -15,6 +15,8 @@ export const START = { models: null, mix: 'any', minP: 70, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
   constructor() { this.text = ''; this.look = { ...LOOK }; this.filter = { ...START }; this.often = 0; this.setTask('general'); }
+  // 잘못 짚었을 수 있을 때 보여 줄 다른 후보. 확실하거나, 사용자가 작업을 직접 골랐거나, 지난 결과를 쓰면 없다.
+  get near() { if (!this.text || this.own || this.unsupported) return []; const m = match(this.text); return m.sure || !m.task || m.task.id !== this.tpl ? [] : m.near; }
   get usual() { return this.task.time[0] + this.task.time[1] * this.qty > BIG ? 1 : FREQ; }
   get freq() { return this.often || this.usual; }
   set freq(n) { this.often = n; }

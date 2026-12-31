@@ -1,6 +1,7 @@
 // 쪽마다 HTML 을 만든다. 상태는 app 에서 읽기만 한다. 밖에서 온 글은 모두 esc 를 거친다.
 import { ability, at, calls, sortItems, KINDS, NEAR, WORTH } from './engine.js';
-import { TASKS, EXAMPLES } from './tasks.js';
+import { TASKS, CORE, PRESETS, GENERICS, EXAMPLES, taskById } from './tasks.js';
+import { GROUPS } from './presets.js';
 import { MIN_P, MINUTES, START } from './state.js';
 export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', grok: 'Grok', mistral: 'Mistral' };
 const SITES = { claude: 'https://claude.ai', chatgpt: 'https://chatgpt.com', gemini: 'https://gemini.google.com', deepseek: 'https://chat.deepseek.com', kimi: 'https://www.kimi.com', qwen: 'https://chat.qwen.ai', glm: 'https://chat.z.ai', minimax: 'https://agent.minimax.io', grok: 'https://grok.com', mistral: 'https://chat.mistral.ai' };
@@ -16,7 +17,7 @@ class View {
   t(k, v) { return this.l.t(k, v); }
   names(ids) { return [...new Set(ids)].map(id => esc(this.app.byId[id].name)).join(' + '); }
   stamp() { const c = this.app.cat; return `${this.t('stamp', { d: `<time datetime="${esc(c.checked)}">${this.l.when(c.checked)}</time>`, a: this.l.ago(c.checked) })}`; }
-  form() { return `<form class="find" role="search"><input id="q" name="q" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" list="hints" placeholder="${this.t('hint')}" aria-label="${this.t('hint')}" value="${esc(this.app.typed ?? (this.app.page ? this.s.text : ''))}"><datalist id="hints">${TASKS.slice(0, -1).map(t => `<option value="${esc(t.name[this.l.i])}">`).join('')}</datalist><button class="main">${this.t('go')}</button></form>`; }
+  form() { return `<form class="find" role="search"><input id="q" name="q" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" list="hints" placeholder="${this.t('hint')}" aria-label="${this.t('hint')}" value="${esc(this.app.typed ?? (this.app.page ? this.s.text : ''))}"><datalist id="hints">${TASKS.filter(t => !t.generic && t.id !== 'general').map(t => `<option value="${esc(t.name[this.l.i])}">`).join('')}</datalist><button class="main">${this.t('go')}</button></form>`; }
   check(id, on, text, data, some = false) { return `<label class="ck"><input type="checkbox" id="${id}" ${data}${on ? ' checked' : ''}${some ? ' data-some' : ''}><span>${esc(text)}</span></label>`; }
   // 이름, 칸, 단위를 한 묶음으로 만든다. 모든 입력이 이것을 거친다.
   field(id, name, body, unit = '') { return `<div class="field"><label for="${id}">${name}</label>${unit ? `<span class="unit">${body}<span>${unit}</span></span>` : body}</div>`; }
@@ -74,13 +75,23 @@ ${sale.length ? more('sale', this.t('sale'), !me.cache || me.batch, sale.map(k =
   html() {
     if (this.s.unsupported) return `<h1>${esc(this.s.text)}</h1><p>${this.t('unsupported')}</p><div class="ex" style="justify-content:flex-start">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div>`;
     const { app, s } = this, { tab, sort } = s.look, unit = s.unit, f = s.filter, q = app.quote(), exact = q.list({ minP: f.minP / 100, maxC: f.maxC || Infinity }), items = exact.length ? exact : q.list({ maxC: f.maxC || Infinity }).length ? q.list({ maxC: f.maxC || Infinity }) : q.list(), rows = tab === 'plan' ? [] : sortItems(items, sort); app.items = rows;
-    const mine = app.plans.some(p => app.mine.own.includes(p.id)), note = [s.none ? this.t('general') : s.past ? this.t('past') : '', s.task.each && s.qty > 1 ? this.t('eachNote') : '', s.tpl === 'game' ? this.t('gameNote') : '', mine && tab !== 'plan' && s.steps.some(x => !q.chatable(x)) ? this.t('ownMany') : ''].filter(Boolean).join(' ');
+    const mine = app.plans.some(p => app.mine.own.includes(p.id)), note = [s.past ? this.t('past') : '', s.task.each && s.qty > 1 ? this.t('eachNote') : '', s.tpl === 'game' ? this.t('gameNote') : '', mine && tab !== 'plan' && s.steps.some(x => !q.chatable(x)) ? this.t('ownMany') : ''].filter(Boolean).join(' ');
     return `<div class="cols">${this.side()}<div><h1>${esc(s.text || s.task.name[this.l.i])}</h1>
-<div id="cond">${this.field('tpl', this.t('task'), this.select('tpl', TASKS.map(t => [t.id, t.name[this.l.i]]), s.tpl))}${this.field('qty', this.l.lang === 'ko' && s.task.unit[5] || this.t('amount'), `<input id="qty" inputmode="numeric" value="${this.l.num(s.qty)}">`, s.task.unit[this.l.i])}${this.field('mins', this.t(s.task.each && s.qty > 1 ? 'humanEach' : 'human'), this.select('mins', [[0, this.t('about', { t: this.l.time(s.auto) })], ...[...new Set([...MINUTES, ...(s.mins ? [s.mins] : [])])].sort((a, b) => a - b).map(m => [m, this.l.time(m)])], s.mins, 0))}${tab === 'plan' || unit === 'month' ? this.field('freq', this.t('monthly'), `<input id="freq" inputmode="numeric" value="${this.l.num(s.freq)}">`, this.t('times')) : ''}</div>${note ? `<p class="sub">${note}</p>` : ''}
+<div id="cond">${this.field('tpl', this.t('task'), this.tasks())}${this.field('qty', this.l.lang === 'ko' && s.task.unit[5] || this.t('amount'), `<input id="qty" inputmode="numeric" value="${this.l.num(s.qty)}">`, s.task.unit[this.l.i])}${this.field('mins', this.t(s.task.each && s.qty > 1 ? 'humanEach' : 'human'), this.select('mins', [[0, this.t('about', { t: this.l.time(s.auto) })], ...[...new Set([...MINUTES, ...(s.mins ? [s.mins] : [])])].sort((a, b) => a - b).map(m => [m, this.l.time(m)])], s.mins, 0))}${tab === 'plan' || unit === 'month' ? this.field('freq', this.t('monthly'), `<input id="freq" inputmode="numeric" value="${this.l.num(s.freq)}">`, this.t('times')) : ''}</div>${this.guess()}${note ? `<p class="sub">${note}</p>` : ''}
 <div class="tabs">${[['api', 'tabApi'], ['plan', 'tabPlan']].map(([k, n]) => `<button id="tab-${k}" data-tab="${k}" aria-pressed="${tab === k}">${this.t(n)}</button>`).join('')}</div>
 ${tab === 'plan' ? this.plans() : `<div class="row" id="bar"><span class="sub">${this.stamp()}<br>${this.t('estimate')} <a href="#guide">${this.t('estimateLink')}</a></span><span class="row"><select id="sort" aria-label="${this.t('sort')}">${options([['rec', this.t('sortRec')], ['low', this.t('sortLow')], ['top', this.t('sortTop')]], sort)}</select><select id="unit" aria-label="${this.t('show')}">${options(s.units.map(k => [k, this.unitName(k)]), unit)}</select></span></div>
 ${exact.length ? '' : this.short(q, items)}
 ${rows.map((x, n) => `<button class="item${this.marks(x).includes('rec') ? ' best' : ''}" id="item-${n}" data-item="${n}"><span>${this.badges(this.marks(x))}<strong>${this.names(x.pick)}</strong></span><span class="price"><b class="num">${this.shown(q, x).main}</b>${this.shown(q, x).more ? `<span class="sub">${this.shown(q, x).more}</span>` : ''}<span class="sub">${this.t('success', { p: this.l.pct(x.p) })}</span></span>${this.why(x)}${q.planUse(x.pick).map(u => `<span class="steps">${this.usage(u, { unit: 1 / s.qty, month: s.freq }[unit] || 1)}</span>`).join('')}${x.one ? '' : `<span class="steps">${s.steps.map((st, i) => `<span>${esc(this.stepName(st))}: ${esc(app.byId[x.pick[i]].name)}</span>`).join('')}</span>`}</button>`).join('') || this.empty()}`}</div></div>`;
+  }
+  // 작업 목록. 자주 쓰는 것, 분야별, 일반 순서로 묶는다.
+  tasks() {
+    const { i } = this.l, list = l => l.map(t => [t.id, t.name[i]]), part = (name, l) => `<optgroup label="${esc(name)}">${options(list(l), this.s.tpl)}</optgroup>`;
+    return `<select id="tpl">${part(this.t('often'), CORE.filter(t => t.id !== 'general'))}${GROUPS.map(g => part(g[i], PRESETS.filter(t => t.group[1] === g[1]))).join('')}${part(this.t('others'), [...GENERICS, taskById.general])}</select>`;
+  }
+  // 어떤 작업으로 보았는지 밝히고, 가까운 다른 작업을 고르게 한다.
+  guess() {
+    const { s, l } = this, near = s.near; if (!s.none && !near.length) return '';
+    return `<div id="guess"><span class="sub">${this.t(s.none ? 'guessNone' : 'guess1', { t: esc(s.task.name[l.i]) })}${near.length ? ' ' + this.t('guessPick') : ''}</span>${near.length ? `<div class="ex">${near.map(id => `<button data-near="${id}">${esc(taskById[id].name[l.i])}</button>`).join('')}</div>` : ''}</div>`;
   }
   empty() { return `<p style="padding-block:32px;text-align:center">${this.t(this.app.cat.models.some(m => this.s.has(m.id)) ? 'none' : 'noModels')}</p>`; }
   // 조건에 맞는 것이 없으면 까닭과 할 수 있는 일을 적고, 그 아래에 가장 가까운 조합을 보여 준다.
