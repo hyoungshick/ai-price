@@ -24,7 +24,7 @@ class App {
   known(list) { const l = Array.isArray(list) ? this.ids.filter(x => list.includes(x)) : []; return l.length && l.length < this.ids.length ? l : null; }
   readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: this.known(me.models), cache: me.cache !== false, batch: !!me.batch }; }
   setMine(change) { Object.assign(this.mine, change); this.disk.set('me', { ...this.disk.get('me'), ...change }); }
-  sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][0], []); return s; }
+  sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][3], []); return s; }
   // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
   go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
   sync() { if (['list', 'detail'].includes(this.page)) try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
