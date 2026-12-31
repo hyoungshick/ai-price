@@ -58,16 +58,22 @@ export function capOf(fam, boards, ver) {
   }
   return { cap, est };
 }
+const FIELDS = ['ver', 'i', 'o', 'c', 'batch', 'ctx', 'long'];
+// 새 값을 받아들일지 한곳에서 정한다. 거절할 까닭이 있으면 그 말을, 없으면 빈 말을 돌려준다.
+export function doubt(was, next) {
+  if (!next) return '가격을 찾지 못함'; if (!Object.keys(next.cap).length) return '능력 점수를 찾지 못함'; if (!was) return '';
+  if (version(next.ver) < version(was.ver)) return `버전이 ${was.ver}에서 ${next.ver}(으)로 내려감`;
+  const jump = Math.max(next.i / was.i, was.i / next.i, next.o / was.o, was.o / next.o), top = version(next.ver) === version(was.ver) ? 5 : 20; if (jump > top) return `가격이 ${jump.toFixed(1)}배 달라짐 (새 값 ${next.i}/${next.o})`;
+  const lost = Object.keys(was.cap).filter(k => next.cap[k] == null); return lost.length ? `${lost.join(', ')} 점수가 사라짐` : '';
+}
 export function build({ table, boards, rate, old, now }) {
   const warn = [], models = [], today = now.slice(0, 10), before = Object.fromEntries((old?.models || []).map(m => [m.id, m]));
   for (const f of FAMILIES) {
-    let p = priceOf(f, table, today); const was = before[f.id];
-    if (!p) { if (was) { models.push(was); warn.push(`${f.id}: 가격을 찾지 못해 이전 값을 유지함`); } else warn.push(`${f.id}: 가격을 찾지 못함`); continue; }
-    if (was && was.ver === p.ver) { const q = Math.max(p.i / was.i, was.i / p.i, p.o / was.o, was.o / p.o); if (q > 5) { warn.push(`${f.id}: 가격이 ${q.toFixed(1)}배 달라져 이전 값을 유지함 (새 값 ${p.i}/${p.o})`); p = Object.fromEntries(['ver', 'i', 'o', 'c', 'batch', 'ctx', 'long'].map(k => [k, was[k]])); } }
-    const { cap, est } = capOf(f, boards, version(p.ver));
-    if (!Object.keys(cap).length) { if (was) models.push({ ...was, ...p, est: true }); warn.push(`${f.id}: 능력 점수를 찾지 못함`); continue; }
-    const changed = was && (was.i !== p.i || was.o !== p.o || was.ver !== p.ver);
-    models.push({ id: f.id, svc: f.svc, name: f.name.replace('{v}', p.ver).replace('  ', ' '), ...p, cap, est, was: changed ? { name: was.name, i: was.i, o: was.o, date: today } : was?.was });
+    const p = priceOf(f, table, today), was = before[f.id], next = p && { ...p, ...capOf(f, boards, version(p.ver)) }, why = doubt(was, next);
+    // 믿기 어려우면 모델 하나를 통째로 이전 값으로 두고, 그 값을 마지막으로 확인한 때(kept)를 남긴다.
+    if (why) { warn.push(`${f.id}: ${why}${was ? '. 이전 값을 유지함' : ''}`); if (was) models.push({ ...was, kept: was.kept || old.checked }); continue; }
+    const changed = was && (was.i !== next.i || was.o !== next.o || was.ver !== next.ver), { cap, est } = next;
+    models.push({ id: f.id, svc: f.svc, name: f.name.replace('{v}', p.ver).replace('  ', ' '), ...Object.fromEntries(FIELDS.map(k => [k, p[k]])), cap, est, was: changed ? { name: was.name, i: was.i, o: was.o, date: today } : was?.was });
   }
   if (models.length < 15) throw new Error(`모델이 ${models.length}개뿐이라 갱신하지 않음`);
   const known = n => FAMILIES.some(f => f.arena.test(normal(n))), fresh = [...new Set(BOARDS.flatMap(b => boards[b].rows.slice(0, 20).map(x => x.name).filter(n => !known(n))))];

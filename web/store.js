@@ -12,15 +12,17 @@ export class Records {
   read() { const l = this.disk.get('log'); return (Array.isArray(l) ? l : []).map(x => { const c = clean(x, this.tpls); return c && c.id && { ...c, sent: !!x.sent }; }).filter(Boolean); }
   refresh() { this.mine = this.read(); }
   // 다른 탭이 그사이 저장한 것을 덮지 않도록 쓸 때마다 다시 읽는다.
-  #write(change) { const next = change(this.read()).slice(0, 500); if (!this.disk.set('log', next)) return false; this.mine = next; return true; }
+  // 기록은 저절로 지우지 않는다. 자리가 없으면 실패로 알린다.
+  #write(change) { const next = change(this.read()); if (!this.disk.set('log', next)) return false; this.mine = next; return true; }
   async load(fresh) { if (!this.api) return; try { const r = await this.net(this.api + 'stats', { cache: fresh ? 'reload' : 'default', signal: AbortSignal.timeout(8000) }), x = r.ok && await r.json(); if (Array.isArray(x?.cells) && Array.isArray(x?.calib)) this.shared = x; } catch { /* 통계 없이 계속 */ } }
   // local: 이 브라우저에 남았는지, sent: 공용 통계에 전했는지
   async add(x) {
-    const local = this.#write(l => [{ ...x, sent: false }, ...l]); let sent = false;
+    const mark = sent => this.#write(l => l.map(m => (m.id === x.id ? { ...m, sent } : m)));
+    // 답을 못 받아도 서버에는 남았을 수 있으므로, 서버가 거절한 때만 보내지 않은 것으로 본다.
+    const local = this.#write(l => [{ ...x, sent: !!this.api }, ...l]); let sent = false;
     if (this.api) try {
       const body = JSON.stringify({ id: x.id, tpl: x.tpl, outcome: x.outcome, bad: x.bad, cost: x.cost, est: x.est, steps: x.steps.map(({ kind, d, model, ver }) => ({ kind, d, model, ver })) });
-      const r = await this.net(this.api + 'results', { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(8000) }); sent = r.status === 201;
-      if (sent) { this.#write(l => l.map(m => (m.id === x.id ? { ...m, sent } : m))); await this.load(true); }
+      const r = await this.net(this.api + 'results', { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(8000) }); sent = r.status === 201; if (r.status >= 400 && r.status < 500) mark(false); if (sent) await this.load(true);
     } catch { /* 이 브라우저에는 남아 있다 */ }
     return { local, sent };
   }

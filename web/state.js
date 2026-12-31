@@ -28,6 +28,7 @@ export class Search {
     const s = [...new Set((p.get('s') || '').split('.'))].filter(x => svcs.includes(x)), max = n('max', 0, 2, START.max), minP = n('p', 0, 90, START.minP);
     this.filter = { svcs: s, all: p.has('all') && s.length > 1, max: [0, 1, 2].includes(max) ? max : 2, minP: MIN_P.includes(minP) ? minP : 50, maxC: n('c', 0, 1e9, 0) };
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
-    const m = (p.get('m') || '').split('.'); this.pick = m.length === this.steps.length && m.every(x => ids.includes(x)) ? m : null; return page;
+    const m = (p.get('m') || '').split('.'); this.pick = m.length === this.steps.length && m.some(x => ids.includes(x)) ? m.map(x => (ids.includes(x) ? x : null)) : null; // 사라진 모델 자리만 비운다
+    return page;
   }
 }
