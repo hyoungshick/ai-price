@@ -1,7 +1,7 @@
 // 화면 파일은 Cloudflare 가 바로 내주고, 이 파일은 /api 의 완수 통계만 맡는다.
 // 받는 것: 작업 종류, 단계별 모델, 결과, 비용. 검색어와 이름은 받지 않는다.
 import { DurableObject } from 'cloudflare:workers';
-import { check, credits, sha } from './rules.js';
+import { check, votes, visitor, sha } from './rules.js';
 
 const reply = (data, status = 200, cache = 'no-store') => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': cache, 'x-content-type-options': 'nosniff' } });
 
@@ -21,14 +21,13 @@ export class Results extends DurableObject {
     this.cache = { at: Date.now(), data }; return data;
   }
   async add(x, ip) {
-    const day = Math.floor(Date.now() / 864e5), who = await sha(`${this.salt}|${day}|${ip}`), what = await sha(x.tpl + x.steps.map(s => s.model).join()), key = await sha(x.id);
+    const day = Math.floor(Date.now() / 864e5), who = await sha(`${this.salt}|${day}|${visitor(ip)}`), what = await sha(x.tpl + [...new Set(x.steps.map(s => s.model))].sort().join()), key = await sha(x.id);
     this.sql.exec(`DELETE FROM seen WHERE day < ?`, day);
-    if (this.sql.exec(`SELECT COUNT(*) n FROM seen WHERE who=? AND day=?`, who, day).one().n >= 30) return 429;
+    if (this.sql.exec(`SELECT COUNT(*) n FROM seen WHERE who=? AND day=?`, who, day).one().n >= 10) return 429;
     if (this.sql.exec(`INSERT OR IGNORE INTO seen VALUES(?,?,?)`, who, day, what).rowsWritten === 0) return 409;
-    const c = credits(x);
     this.ctx.storage.transactionSync(() => {
       this.sql.exec(`INSERT INTO result VALUES(?,?,?,?)`, key, day, x.tpl, x.ratio);
-      x.steps.forEach((s, i) => this.sql.exec(`INSERT INTO vote VALUES(?,?,?,?,?,?,?)`, key, x.tpl, s.kind, s.d, s.model, s.ver, c[i]));
+      for (const v of votes(x)) this.sql.exec(`INSERT INTO vote VALUES(?,?,?,?,?,?,?)`, key, x.tpl, v.kind, v.d, v.model, v.ver, v.credit);
     });
     this.cache = null; return 201;
   }

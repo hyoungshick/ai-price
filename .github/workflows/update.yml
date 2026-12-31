@@ -38,5 +38,5 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           body="${WARN:-갱신이 실패했습니다. 이전 자료를 그대로 씁니다.} $RUN"
-          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search '자동 갱신 확인 in:title' --json number,body --jq '.[0].number // empty')
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --author 'app/github-actions' --json number,title --jq '[.[]|select(.title=="자동 갱신 확인")][0].number // empty')
           [ -n "$open" ] || gh issue create -R "$GITHUB_REPOSITORY" --title '자동 갱신 확인' --body "$body"

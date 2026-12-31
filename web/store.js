@@ -21,7 +21,7 @@ export class Records {
     // 답을 못 받아도 서버에는 남았을 수 있으므로, 서버가 거절한 때만 보내지 않은 것으로 본다.
     const local = this.#write(l => [{ ...x, sent: !!this.api }, ...l]); let sent = false;
     if (this.api) try {
-      const body = JSON.stringify({ id: x.id, tpl: x.tpl, outcome: x.outcome, bad: x.bad, cost: x.cost, est: x.est, steps: x.steps.map(({ kind, d, model, ver }) => ({ kind, d, model, ver })) });
+      const body = JSON.stringify({ id: x.id, tpl: x.tpl, outcome: x.outcome, bad: x.bad, ratio: x.cost > 0 && x.est > 0 ? +Math.log(Math.min(5, Math.max(.2, x.cost / x.est))).toFixed(3) : null, steps: x.steps.map(({ kind, d, model, ver }) => ({ kind, d, model, ver })) });
       const r = await this.net(this.api + 'results', { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(8000) }); sent = r.status === 201; if (r.status >= 400 && r.status < 500) mark(false); if (sent) await this.load(true);
     } catch { /* 이 브라우저에는 남아 있다 */ }
     return { local, sent };

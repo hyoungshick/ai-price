@@ -3,20 +3,22 @@ import { KINDS, clean } from './engine.js';
 import { TASKS, taskById, match, amount } from './tasks.js';
 export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
 export const MIN_P = [0, 50, 60, 70, 80, 90];
+// 목록을 보는 방법. 첫 값이 기본이다.
+export const LOOKS = { tab: ['all', 'mix', 'one', 'plan'], sort: ['rec', 'low', 'top'], unit: ['run', 'unit', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
 export const START = { svcs: [], all: false, max: 2, minP: 50, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
-  constructor() { this.text = ''; this.filter = { ...START }; this.freq = 1; this.setTask('general'); }
+  constructor() { this.text = ''; this.look = { ...LOOK }; this.filter = { ...START }; this.freq = 1; this.setTask('general'); }
   get task() { return taskById[this.tpl]; }
   get edited() { return !!this.own; }
-  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.own = this.past = this.none = false; }
-  ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; } }
-  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.own = this.past = true; this.none = false; }
+  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.own = this.past = this.none = this.unsupported = false; }
+  ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; this.unsupported = !!m.unsupported; } }
+  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.own = this.past = true; this.none = this.unsupported = false; }
   toHash(page) {
     if (!['list', 'detail'].includes(page)) return page; const f = this.filter, p = new URLSearchParams({ q: this.text, t: this.tpl, n: this.qty });
     if (this.freq > 1) p.set('f', this.freq); if (f.svcs.length) p.set('s', f.svcs.join('.')); if (f.all) p.set('all', 1); if (f.max !== START.max) p.set('max', f.max); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
     if (page === 'detail' && this.pick) p.set('m', this.pick.join('.'));
-    if (this.own) p.set('e', JSON.stringify(this.steps.map(s => [s.key, s.name, KINDS.indexOf(s.kind), s.d, ...s.n, ...s.in, s.out, s.cache, s.live].map(v => (typeof v === 'number' ? +v.toPrecision(12) : v))))); if (this.none) p.set('g', 1);
+    if (this.own) p.set('e', JSON.stringify(this.steps.map(s => [s.key, s.name, KINDS.indexOf(s.kind), s.d, ...s.n, ...s.in, s.out, s.cache, s.live].map(v => (typeof v === 'number' ? +v.toPrecision(12) : v))))); if (this.none) p.set('g', 1); if (this.unsupported) p.set('x', 1); for (const k in LOOKS) if (this.look[k] !== LOOK[k]) p.set(k, this.look[k]);
     return page + '?' + p;
   }
   // 주소를 읽는다. 조건이 없는 주소면 지금 상태를 그대로 둔다. 보여 줄 쪽 이름을 돌려준다.
@@ -24,7 +26,7 @@ export class Search {
     const [name, query = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), page = PAGES.includes(name) ? name : ''; if (!['list', 'detail'].includes(page)) return page;
     const p = new URLSearchParams(query); if (!TPLS.has(p.get('t'))) return this.text ? page : '';
     const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
-    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, 1)); this.none = p.has('g');
+    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, 1)); this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
     const s = [...new Set((p.get('s') || '').split('.'))].filter(x => svcs.includes(x)), max = n('max', 0, 2, START.max), minP = n('p', 0, 90, START.minP);
     this.filter = { svcs: s, all: p.has('all') && s.length > 1, max: [0, 1, 2].includes(max) ? max : 2, minP: MIN_P.includes(minP) ? minP : 50, maxC: n('c', 0, 1e9, 0) };
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }

@@ -15,12 +15,15 @@ const DONE = { done: 1, part: .5, fail: 0 };
 const pareto = list => { list.sort((x, y) => x.c - y.c || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
 const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 
+// 밖에서 온 이름으로 찾아도 constructor 같은 내장 이름에 걸리지 않는 표
+export const table = list => Object.assign(Object.create(null), Object.fromEntries(list.map(x => [x.id, x])));
+
 export class Quote {
   // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {svcs, all, max, own, batch, cache}
   constructor({ models, plans, log = [], shared, tpl, steps, qty, opt = {} }) {
     Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty });
     this.opt = { svcs: [], all: false, own: [], batch: false, cache: true, max: 2, ...opt };
-    this.models = models; this.byId = Object.fromEntries(models.map(m => [m.id, m]));
+    this.models = models; this.byId = table(models);
     this.allowed = models.filter(m => !this.opt.svcs.length || this.opt.svcs.includes(m.svc));
     this.calib = this.#calib();
   }
@@ -43,12 +46,15 @@ export class Quote {
     let a = 6 * prior(ability(m, st.kind), st.d), b = 6;
     const near = (d, tpl, ver) => Math.exp(-Math.abs(d - st.d) / 1.5) * (tpl === this.tpl ? 1 : .6) * (ver === m.ver ? 1 : .4);
     for (const x of this.log) x.steps.forEach((s, i) => { if (s.model !== m.id || s.kind !== st.kind) return; const w = near(s.d, x.tpl, s.ver); a += w * credit(x, i); b += w; });
-    for (const [tpl, kind, d, model, ver, n, sum] of this.shared.cells) if (model === m.id && kind === st.kind && n > 0) { const w = near(d, tpl, ver) * Math.min(20, n) * .5; a += w * sum / n; b += w; }
-    return a / b;
+    // 모두의 통계는 다 합쳐도 처음 추정의 두 배 무게까지만 쓴다.
+    let sa = 0, sb = 0; for (const [tpl, kind, d, model, ver, n, sum] of this.shared.cells) if (model === m.id && kind === st.kind && n > 0 && sum >= 0 && sum <= n) { const w = near(d, tpl, ver) * Math.min(20, n) * .5; sa += w * sum / n; sb += w; }
+    const f = sb > 12 ? 12 / sb : 1; return (a + sa * f) / (b + sb * f);
   }
   // 이 단계와 모델의 추정에 쓰인 실제 기록 수
   evidence(st, m) { const hit = (kind, model) => kind === st.kind && model === m.id; return this.log.reduce((a, x) => a + (x.steps.some(s => hit(s.kind, s.model)) ? 1 : 0), 0) + this.shared.cells.reduce((a, c) => a + (hit(c[1], c[3]) ? c[5] : 0), 0); }
-  planFor(st, m) { const n = calls(st, this.qty); return this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code') && (n <= 30 || (st.kind === 'code' && n <= 500))); }
+  // 구독 화면에서 손으로 할 만한 횟수인지. 한 번에 30회(코딩 도구는 500회), 한 달에 그 30배까지로 본다.
+  chatable(st, times = 1) { const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return n <= top && n * times <= top * 30; }
+  planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
   option(st, m) { const plan = this.planFor(st, m); return { id: m.id, plan: plan?.id, c: plan ? 0 : this.parts(st, m).cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
   total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, p: a.p * o.p }; }, { c: 0, p: 1 }); }
@@ -64,7 +70,9 @@ export class Quote {
       for (const m of this.allowed) { const bit = bitOf(m.svc), o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
       for (const [bit, l] of groups) groups.set(bit, pareto(l));
       for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, p: f.p * o.p, pick: [...f.pick, o.id] }); next.set(k, l); }
-      F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > 600) { const g = l.length / 600; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
+      // 어떤 조건이 들어와도 일의 양이 정해진 한도를 넘지 않게 전체 몫을 나눠 갖는다.
+      const cap = Math.max(4, Math.min(600, Math.floor(5000 / next.size)));
+      F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > cap) { const g = l.length / cap; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
     }
     return pareto([...F].filter(([k]) => (k & must) === must).flatMap(([, l]) => l));
   }
@@ -90,7 +98,7 @@ export function sortItems(items, by) {
 const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);
 // 브라우저에 저장된 기록과 받은 기록은 여기서만 받아들인다.
 export function clean(x, tpls) {
-  if (!x || !Array.isArray(x.steps) || !x.steps.length || !(x.outcome in DONE)) return null; const pair = v => (Array.isArray(v) ? [finite(v[0], 0), finite(v[1], 0)] : [1, 0]);
+  if (!x || !Array.isArray(x.steps) || !x.steps.length || !Object.hasOwn(DONE, x.outcome)) return null; const pair = v => (Array.isArray(v) ? [finite(v[0], 0), finite(v[1], 0)] : [1, 0]);
   const steps = x.steps.slice(0, 12).map(s => ({ name: typeof s?.name === 'string' ? s.name.slice(0, 60) : '', key: Number.isInteger(s?.key) ? s.key : -1, kind: KINDS.includes(s?.kind) ? s.kind : 'write', d: finite(s?.d, 5, 0, 10), n: pair(s?.n), in: pair(s?.in), out: finite(s?.out, 500), cache: finite(s?.cache, 0, 0, 1), live: s?.live ? 1 : 0, model: String(s?.model || '').slice(0, 24), ver: String(s?.ver || '').slice(0, 12) }));
   return { id: String(x.id || ''), task: String(x.task || '').slice(0, 200), tpl: tpls.has(x.tpl) ? x.tpl : 'general', qty: finite(x.qty, 1, 1), steps, outcome: x.outcome, bad: Number.isInteger(x.bad) && x.bad < steps.length ? x.bad : -1, cost: finite(x.cost, 0), est: finite(x.est, 0), at: finite(x.at, 0, 0, 1e14) };
 }

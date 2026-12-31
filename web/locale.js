@@ -1,6 +1,9 @@
 // 언어, 돈, 수, 때를 적는 방법.
 import { TEXT } from './i18n.js';
 export const LANGS = ['ko', 'en'];
+import { digits } from './tasks.js';
+// 3만, 1,200원, $2.5 를 숫자로 읽는다. 읽을 수 없으면 null
+export const readNumber = t => { const v = parseFloat(digits(String(t).replace(/[\s$원]/g, ''))); return Number.isFinite(v) ? v : null; };
 export class Locale {
   constructor(lang, rate) { this.lang = lang; this.rate = rate; }
   get i() { return LANGS.indexOf(this.lang); }
@@ -11,6 +14,9 @@ export class Locale {
   }
   // 30건, 기능 5개, 5 features
   count(n, unit) { return this.lang === 'ko' ? `${unit[5] ? unit[5] + ' ' : ''}${this.num(n)}${unit[0]}` : `${this.num(n)} ${unit[n === 1 ? 2 : 1]}`; }
+  // 돈 칸에 적은 값을 달러로 바꾼다. 한국어 화면은 원으로 적는다.
+  toUsd(v) { return this.lang === 'ko' ? v / this.rate : v; }
+  fromUsd(v) { return this.lang === 'ko' ? Math.round(v * this.rate) : +v.toFixed(2); }
   num(n) { return Math.round(n).toLocaleString('en-US'); }
   // 큰 수를 줄여 적는다. 274만, 2.7M
   short(n) { const f = (v, u) => (v >= 100 ? this.num(v) : String(+v.toFixed(1))) + u; return this.lang === 'ko' ? (n >= 1e8 ? f(n / 1e8, '억') : n >= 1e4 ? f(n / 1e4, '만') : this.num(n)) : n >= 1e9 ? f(n / 1e9, 'B') : n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e3 ? f(n / 1e3, 'K') : this.num(n); }
