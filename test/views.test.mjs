@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 import { Quote, table } from '../web/engine.js'; import { TASKS } from '../web/tasks.js'; import { Locale } from '../web/locale.js'; import { Search } from '../web/state.js';
 import { HomeView, ListView, DetailView, PriceView, GuideView, HistoryView } from '../web/views.js';
 const read = f => JSON.parse(readFileSync(new URL('../web/' + f, import.meta.url))), cat = read('catalog.json'), sub = read('plans.json');
-const fake = lang => { const a = { cat, plans: sub.plans, planDate: sub.checked, byId: table(cat.models), mine: { lang, own: [], cache: true, batch: false }, locale: new Locale(lang, cat.rate), search: new Search(), records: { mine: [], shared: null, url: '' }, view: 'simple', outcome: '', message: '', folds: new Map(), items: [] };
+const fake = lang => { const a = { cat, plans: sub.plans, planDate: sub.checked, byId: table(cat.models), mine: { lang, own: [], cache: true, batch: false }, locale: new Locale(lang, cat.rate), search: new Search(), records: { mine: [], shared: null, url: '' }, visits: { mine: [] }, view: 'simple', outcome: '', message: '', folds: new Map(), items: [] };
   a.quote = (own = a.mine.own, s = a.search) => new Quote({ models: cat.models, plans: a.plans, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.rules(cat.models), own, cache: a.mine.cache, batch: a.mine.batch } }); a.sample = () => { const s = new Search(); s.setTask?.('survey'); return s; }; return a; };
 const sane = (html, where) => { assert.ok(html.length > 50, where); assert.doesNotMatch(html, /undefined|NaN|\[object|Infinity/, where); };
 test('모든 화면과 탭이 두 언어로 그려진다', () => {

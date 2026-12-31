@@ -3,7 +3,7 @@ import { Quote, clean, at, table } from './engine.js';
 import { TASKS, EXAMPLES } from './tasks.js';
 import { TEXT } from './i18n.js';
 import { Locale, LANGS, readNumber } from './locale.js';
-import { Disk, Records } from './store.js';
+import { Disk, Records, Visits } from './store.js';
 import { Search, START, MIN_P, LOOK } from './state.js';
 import { Frame, HomeView, ListView, DetailView, PriceView, GuideView, HistoryView } from './views.js';
 
@@ -14,7 +14,7 @@ class App {
   constructor(catalog, plans, disk, stale) {
     this.cat = catalog; this.plans = plans.plans.filter(p => p.models.every(id => catalog.models.some(m => m.id === id))); this.planDate = plans.checked; this.byId = table(catalog.models); this.ids = Object.keys(this.byId); this.disk = disk; this.stale = stale;
     const asked = new URLSearchParams(location.search).get('lang'); this.readMine(); if (LANGS.includes(asked)) this.mine.lang = asked;
-    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.search = new Search(); this.search.filter.models = this.mine.models;
+    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.visits = new Visits(disk); this.search = new Search(); this.search.filter.models = this.mine.models;
     Object.assign(this, { page: '', typed: null, pressed: false, waiting: false, view: 'simple', outcome: '', message: '', folds: new Map(), items: [], scroll: 0 });
     this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
     this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
@@ -27,7 +27,14 @@ class App {
   sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][3], []); return s; }
   // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
   go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
-  sync() { if (['list', 'detail'].includes(this.page)) try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
+  sync() { if (!['list', 'detail'].includes(this.page)) return; this.visits.update(this.search.text, this.visited()); try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
+  // 지금 보고 있는 비교. 목록에서는 추천 조합을, 상세에서는 고른 조합을 적는다.
+  visited() {
+    const s = this.search, detail = this.page === 'detail', pick = s.unsupported ? null : detail ? s.pick : (this.items.find(x => x.badges.includes('rec')) || this.items[0])?.pick;
+    return { hash: s.toHash(this.page), ...(pick?.length === s.steps.length ? { pick: [...pick], est: this.cost(pick) } : !detail && s.look.tab === 'plan' ? {} : { pick: [], est: 0 }) };
+  }
+  // 이 조합의 API 비용
+  cost(pick) { const q = this.quote([]); return this.search.steps.reduce((a, x, i) => a + q.parts(x, this.byId[pick[i]], true).cost, 0); }
   route() {
     const before = this.page; this.page = this.search.fromHash(location.hash, this.cat.models); if (!this.page) this.search.filter.models = this.mine.models; this.message = this.outcome = '';
     if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
@@ -49,14 +56,14 @@ class App {
   settle() { if (this.waiting && !this.pressed) { this.waiting = false; this.draw(); } }
   bind() {
     addEventListener('hashchange', () => this.route()); addEventListener('storage', e => { // 다른 탭이 바꾼 것을 받는다. 입력 중이면 그 칸을 떠날 때 반영한다.
-      if (e.key === 'aiprice.log') this.records.refresh(); else if (e.key === 'aiprice.me') { this.readMine(); if (!this.page) this.search.filter.models = this.mine.models; this.locale = new Locale(this.mine.lang, this.cat.rate); } else return;
+      if (e.key === 'aiprice.seen') { this.visits.refresh(); if (this.page !== 'history') return; } else if (e.key === 'aiprice.log') this.records.refresh(); else if (e.key === 'aiprice.me') { this.readMine(); if (!this.page) this.search.filter.models = this.mine.models; this.locale = new Locale(this.mine.lang, this.cat.rate); } else return;
       const el = document.activeElement; if (el?.matches?.('#main input, #main select')) el.addEventListener('blur', () => setTimeout(() => this.draw()), { once: true }); else this.draw();
     });
     document.addEventListener('submit', e => { e.preventDefault(); const text = e.target.q?.value.trim(); if (text) this.ask(text); });
     document.addEventListener('change', e => this.change(e.target)); addEventListener('pointerdown', () => { this.pressed = true; }, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { this.pressed = false; setTimeout(() => this.settle(), 30); }, true); document.addEventListener('click', e => this.click(e));
     addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'maxC') e.target.blur(); });
   }
-  ask(text) { document.activeElement?.blur(); this.search.ask(text, this.records.mine); this.typed = null; this.search.look = { ...LOOK }; this.go('list'); }
+  ask(text) { document.activeElement?.blur(); this.search.ask(text, this.records.mine); this.typed = null; this.search.look = { ...LOOK }; this.visits.add({ task: this.search.text, hash: this.search.toHash('list'), at: Date.now() }); this.go('list'); }
   change(el) {
     const d = el.dataset, s = this.search, f = s.filter, flip = (l, v) => (el.checked ? [...new Set([...l, v])] : l.filter(x => x !== v)), n = (min, max) => this.number(el, min, max); this.message = '';
     if (el.id === 'file') return this.import(el.files[0]);
@@ -84,6 +91,7 @@ class App {
     else if (d.item) { this.scroll = scrollY; s.pick = [...this.items[+d.item].pick]; this.go('detail'); }
     else if (d.del) { s.steps.splice(+d.del, 1); s.pick.splice(+d.del, 1); s.own = true; this.draw(); $('name' + Math.min(+d.del, s.steps.length - 1))?.focus(); }
     else if (d.oc) { this.outcome = d.oc; this.message = ''; this.draw(); }
+    else if ('forget' in d) this.forget(b);
     else if ('use' in d || 'rm' in d) await this.record(b);
     else await this[{ lang: 'swap', loosen: 'loosen', back: 'toList', add: 'addStep', save: 'save', share: 'share', copy: 'copy', csv: 'csv', json: 'json', export: 'export', import: 'pickFile' }[b.id]]?.(b, e);
   }
@@ -98,19 +106,24 @@ class App {
   file(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   csv() { this.file('ai-cost.csv', 'text/csv', this.detail.csv()); }
   json() { this.file('ai-cost.json', 'application/json', this.detail.json()); }
-  export() { this.file('taskscanner-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine }, null, 1)); }
+  export() { this.file('taskscanner-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine, seen: this.visits.mine }, null, 1)); }
   pickFile() { $('file').click(); }
-  async import(file) { let n = -1; try { if (file && file.size < 5e6) n = this.records.merge(JSON.parse(await file.text()).records); } catch { /* 아래에서 알린다 */ } this.message = this.locale.t(n < 0 ? 'importFail' : 'imported', { n }); this.draw(); }
+  async import(file) { let n = -1; try { if (file && file.size < 5e6) { const x = JSON.parse(await file.text()), a = this.records.merge(x.records), b = this.visits.merge(x.seen); n = a < 0 && b < 0 ? -1 : Math.max(0, a) + Math.max(0, b); } } catch { /* 아래에서 알린다 */ } this.message = this.locale.t(n < 0 ? 'importFail' : 'imported', { n }); this.draw(); }
   async save(b) {
-    const s = this.search, q = this.quote([]), est = s.steps.reduce((a, x, i) => a + q.parts(x, this.byId[s.pick[i]], true).cost, 0), cost = this.locale.toUsd(this.number($('real'), 0) || 0);
+    const s = this.search, est = this.cost(s.pick), cost = this.locale.toUsd(this.number($('real'), 0) || 0);
     if (cost && (cost > est * 5 || cost < est / 5) && b.dataset.sure !== $('real').value) { b.dataset.sure = $('real').value; $('msg').textContent = this.locale.t('sure'); return; } b.disabled = true;
     const x = clean({ id: newId(), task: s.text || s.task.name[this.locale.i], tpl: s.tpl, qty: s.qty, outcome: this.outcome, bad: this.outcome === 'done' ? -1 : +$('bad').value, cost, est, at: Date.now(), steps: s.steps.map((st, i) => ({ ...st, model: s.pick[i], ver: this.byId[s.pick[i]].ver })) }, TPLS);
-    const r = await this.records.add(x); if (r.local || r.sent) this.outcome = ''; this.message = this.locale.t(!r.local ? 'saveFail' : !this.records.api ? 'savedLocal' : r.sent ? 'savedShared' : 'notShared'); this.draw(); $('msg')?.focus({ preventScroll: true });
+    const r = await this.records.add(x); if (r.local) this.visits.remove(x.task); // 결과를 남긴 일은 결과 줄 하나로 보인다
+    if (r.local || r.sent) this.outcome = ''; this.message = this.locale.t(!r.local ? 'saveFail' : !this.records.api ? 'savedLocal' : r.sent ? 'savedShared' : 'notShared'); this.draw(); $('msg')?.focus({ preventScroll: true });
   }
+  // 비교 목록에서 한 줄을, 줄이 정해지지 않은 단추면 모두 지운다.
+  forget(b) { if (!this.sure(b)) return; const task = b.closest('tr')?.dataset.task, ok = task == null ? this.visits.clear() : this.visits.remove(task); this.message = ok ? '' : this.locale.t('delFail'); this.draw(); }
+  // 지우는 단추는 한 번 더 눌러야 한다.
+  sure(b) { if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = this.locale.t('delSure'); return false; }
   async record(b) {
     const x = this.records.mine.find(m => m.id === b.closest('tr').dataset.id); if (!x) return;
     if ('use' in b.dataset) { this.search.text = x.task; this.search.reuse(x); this.fill(); return this.go('detail'); }
-    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = this.locale.t('delSure'); return; } b.disabled = true;
+    if (!this.sure(b)) return; b.disabled = true;
     try { await this.records.remove(x.id); this.message = ''; } catch { this.message = this.locale.t('delFail'); } this.draw();
   }
 }

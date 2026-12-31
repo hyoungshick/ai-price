@@ -33,3 +33,20 @@ export class Records {
   // 다른 기기에서 가져온 기록을 더한다. 같은 기록은 한 번만 남는다. 더한 수를 돌려준다.
   merge(data) { const list = (Array.isArray(data) ? data : []).map(x => { const c = clean(x, this.tpls); return c && c.id && { ...c, sent: !!x.sent }; }).filter(Boolean); if (!list.length) return -1; const before = this.read().length; return this.#write(l => { const has = new Set(l.map(m => m.id)); return [...l, ...list.filter(x => !has.has(x.id) && has.add(x.id))].sort((a, b) => b.at - a.at); }) ? this.mine.length - before : -1; }
 }
+
+// 비교할 때마다 저절로 남는 목록. 같은 일은 한 줄이고, 다시 비교하면 맨 위로 온다. 성공률 계산에는 쓰지 않으므로 오래된 것부터 지운다.
+export const VISITS = 200;
+const keyOf = task => String(task).trim().toLowerCase().replace(/\s+/g, ' ');
+const visit = x => { if (typeof x?.task !== 'string' || !keyOf(x.task) || typeof x.hash !== 'string' || !/^(list|detail)\?/.test(x.hash) || x.hash.length > 8000 || !(x.at > 0 && x.at < 8e15)) return null; const task = x.task.slice(0, 200); return { key: keyOf(task), task, hash: x.hash, at: x.at, pick: Array.isArray(x.pick) ? x.pick.filter(p => typeof p === 'string').slice(0, 12) : [], est: x.est > 0 && x.est < 1e9 ? x.est : 0 }; };
+export class Visits {
+  constructor(disk) { this.disk = disk; this.refresh(); }
+  read() { const l = this.disk.get('seen'); return (Array.isArray(l) ? l : []).map(visit).filter(Boolean); }
+  refresh() { this.mine = this.read(); }
+  #write(next) { if (!this.disk.set('seen', next.slice(0, VISITS))) return false; this.mine = next.slice(0, VISITS); return true; }
+  add(x) { const v = visit(x); return !!v && this.#write([v, ...this.read().filter(m => m.key !== v.key)]); }
+  // 조건이나 모델을 바꾸면 그 줄도 따라 바꾼다. 지운 줄은 되살리지 않고, 달라진 것이 없으면 쓰지 않는다.
+  update(task, change) { const l = this.read(), i = l.findIndex(m => m.key === keyOf(task)), v = i >= 0 && visit({ ...l[i], ...change }); if (!v || JSON.stringify(v) === JSON.stringify(l[i])) return false; l[i] = v; return this.#write(l); }
+  remove(task) { return this.#write(this.read().filter(m => m.key !== keyOf(task))); }
+  clear() { return this.#write([]); }
+  merge(data) { const list = (Array.isArray(data) ? data : []).map(visit).filter(Boolean); if (!list.length) return -1; const old = this.read(), all = new Map(); for (const x of [...old, ...list].sort((a, b) => b.at - a.at)) if (!all.has(x.key)) all.set(x.key, x); return this.#write([...all.values()]) ? Math.max(0, this.mine.length - old.length) : -1; }
+}

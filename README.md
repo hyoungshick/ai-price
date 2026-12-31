@@ -2,7 +2,7 @@
 
 AI 비용 비교 | AI Cost Comparison
 
-할 일을 적으면 어떤 AI로 얼마에 할 수 있는지 비교해 줍니다. 여러 모델을 섞어 쓰는 조합, 모델 하나만 쓰는 경우, 구독 요금제를 함께 견줍니다. 무료이고 로그인이 없으며 한국어와 영어를 지원합니다.
+할 일을 적으면 어떤 AI로 얼마에 할 수 있는지 비교해 줍니다. 여러 모델을 섞어 쓰는 조합, 모델 하나만 쓰는 경우, 구독 요금제를 함께 견줍니다. 무료이고 로그인이 없으며 한국어와 영어를 지원합니다. 비교한 일은 쓰는 브라우저의 "내 기록"에 자동으로 남습니다.
 
 Describe a task and see which AI can do it, and for how much. Free, no sign-in, in Korean and English.
 
