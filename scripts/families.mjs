@@ -6,8 +6,9 @@ const END = '(?![\\d.a-z]|-\\d{1,2}(?!\\d))';
 export const FAMILIES = [
   ...['opus', 'fable', 'sonnet', 'haiku'].map(x => F(x, 'claude', `Claude ${x[0].toUpperCase() + x.slice(1)} {v}`, `^claude-${x}-V$`, `^claude-${x}-V${END}`)),
   ...['astra', 'sol', 'terra', 'luna'].map(x => F(x, 'chatgpt', `GPT-{v} ${x[0].toUpperCase() + x.slice(1)}`, `^gpt-V-${x}$`, `^gpt-V-${x}(?![a-z])`)),
-  ...['carbon', 'neon'].map(x => F(x, 'gemini', `Gemini {v} ${x[0].toUpperCase() + x.slice(1)}`, `^gemini/gemini-V-${x}$`, `^gemini-V-${x}(?![a-z])`)),
+  ...['carbon', 'neon', 'hydrogen'].map(x => F(x, 'gemini', `Gemini {v} ${x[0].toUpperCase() + x.slice(1)}`, `^gemini/gemini-V-${x}$`, `^gemini-V-${x}(?![a-z])`)),
   { id: 'helium', svc: 'gemini', name: 'Gemini {v} Helium', price: /^gemini\/gemini-(?:(\d+(?:\.\d+)?)-)?helium$/, arena: /^gemini-(?:(\d+(?:\.\d+)?)-)?helium(?![a-z])/, official: '' },
+  F('gflash', 'gemini', 'Gemini {v} Flash', '^gemini/gemini-V-flash$', '^gemini-V-flash(?!-lite)'),
   F('dsflash', 'deepseek', 'DeepSeek V{v} Flash', '/deepseek-vV-flash$', '^deepseek-vV-flash(?![a-z])', 'dashscope/'),
   F('dspro', 'deepseek', 'DeepSeek V{v} Pro', '/deepseek-vV-pro$', '^deepseek-vV-pro(?![a-z])', 'deepseek/'),
   F('kimi', 'kimi', 'Kimi K{v} Pro', '/kimi-kV-pro$', '^kimi-kV-pro(?![a-z])', 'moonshot/'),

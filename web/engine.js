@@ -1,8 +1,12 @@
 // 견적 계산. 화면과 서버에 기대지 않으며 시험도 이 파일을 그대로 쓴다.
 export const KINDS = ['extract', 'classify', 'translate', 'write', 'analyze', 'review', 'code'];
-const MIX = { extract: [.5, 0, .5], classify: [.5, 0, .5], translate: [.6, 0, .4], write: [.6, 0, .4], analyze: [.3, 0, .7], review: [.3, 0, .7], code: [0, .5, .5] };
-export const ability = (m, kind) => { let a = 0, w = 0; ['text', 'webdev', 'agent'].forEach((b, i) => { const x = MIX[kind][i]; if (x && m.cap[b] != null) { a += x * m.cap[b]; w += x; } }); if (w) return a / w; const v = Object.values(m.cap); return v.reduce((p, c) => p + c, 0) / v.length - 1; // 이 종류의 점수가 없으면 낮춰 잡는다
- };
+// 단계 종류마다 [글쓰기, 웹 개발, 에이전트] 순위를 섞는 비율. 글쓰기 순위는 취향의 영향이 커서 낮게 둔다.
+const MIX = { extract: [.2, 0, .8], classify: [.2, 0, .8], translate: [.35, 0, .65], write: [.35, 0, .65], analyze: [.15, 0, .85], review: [.15, 0, .85], code: [0, .5, .5] };
+// 재 보지 않은 항목이 있으면 그 비중만큼 낮춰 잡는다.
+export const ability = (m, kind) => {
+  let a = 0, w = 0; ['text', 'webdev', 'agent'].forEach((b, i) => { const x = MIX[kind][i]; if (x && m.cap[b] != null) { a += x * m.cap[b]; w += x; } });
+  if (!w) { const v = Object.values(m.cap); a = v.reduce((p, c) => p + c, 0) / v.length; return Math.max(.5, a - 1.5); } return Math.max(.5, a / w - 1.5 * (1 - w));
+};
 export const at = ([a, b], q) => a + b * q;
 export const calls = (st, q) => Math.max(1, Math.ceil(at(st.n, q) - 1e-9));
 const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);

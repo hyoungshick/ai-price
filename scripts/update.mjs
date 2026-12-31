@@ -30,7 +30,7 @@ export async function board(name, get = json) {
 }
 // 순위 점수를 0~10 으로 맞춘다. 기준은 2026년 12월 순위이고, 이후에도 같은 자를 쓴다.
 const clamp = x => Math.min(10.5, Math.max(1, x));
-export const SCALE = { text: s => clamp(3.5 + (s - 1440) / 112 * 6.5), webdev: s => clamp(3.5 + (s - 1564) / 289 * 6.5), agent: s => clamp(3.5 + (s + .04) / .34 * 6) };
+export const SCALE = { text: s => clamp(5 + (s - 1440) / 28), webdev: s => clamp(3.5 + (s - 1564) / 289 * 6.5), agent: s => clamp(3.5 + (s + .04) / .34 * 6) };
 
 export function priceOf(fam, table, today) {
   const hits = [];
