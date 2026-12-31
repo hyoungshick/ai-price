@@ -37,7 +37,7 @@ class App {
   draw() {
     this.waiting = false;
     const id = document.activeElement?.id, typed = $('q') && document.activeElement === $('q') ? $('q').value : null, main = $('main');
-    document.documentElement.lang = this.locale.lang; document.title = this.page && this.search.text && ['list', 'detail'].includes(this.page) ? `${this.search.text} - ${this.locale.t('title')}` : this.locale.t('title');
+    document.documentElement.lang = this.locale.lang; document.title = this.page && this.search.text && ['list', 'detail'].includes(this.page) ? `${this.search.text} - ${this.locale.t('title')}` : `${this.locale.t('title')} - ${this.locale.t('tagline')}`;
     $('top').innerHTML = this.frame.top(); main.className = this.page ? '' : 'home'; main.innerHTML = (this.stale ? `<p class="sub">${this.locale.t('stale')}</p>` : '') + this.views[this.page].html(); $('foot').innerHTML = this.frame.foot();
     if (typed != null && $('q')) $('q').value = typed; if (id && id !== 'main') $(id)?.focus({ preventScroll: true });
     for (const x of main.querySelectorAll('[data-some]')) x.indeterminate = true; this.sync();
@@ -98,7 +98,7 @@ class App {
   file(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   csv() { this.file('ai-cost.csv', 'text/csv', this.detail.csv()); }
   json() { this.file('ai-cost.json', 'application/json', this.detail.json()); }
-  export() { this.file('ai-cost-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine }, null, 1)); }
+  export() { this.file('taskscanner-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine }, null, 1)); }
   pickFile() { $('file').click(); }
   async import(file) { let n = -1; try { if (file && file.size < 5e6) n = this.records.merge(JSON.parse(await file.text()).records); } catch { /* 아래에서 알린다 */ } this.message = this.locale.t(n < 0 ? 'importFail' : 'imported', { n }); this.draw(); }
   async save(b) {

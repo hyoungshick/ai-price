@@ -13,3 +13,13 @@ test('모든 화면과 탭이 두 언어로 그려진다', () => {
 });
 
 test('간격은 정한 눈금만 쓴다', () => { const ok = new Set([0, 2, 4, 8, 12, 16, 24, 32, 48, 56]), css = ['style.css', 'views.js'].map(f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8')).join('\n'); for (const [all, v] of css.matchAll(/(?:gap|margin|padding)[\w-]*:([^;}"]+)/g)) for (const [, n] of v.matchAll(/(\d+)px/g)) assert.ok(ok.has(+n), all); });
+
+test('서비스 이름은 두 언어와 공유 제목에서 같다', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { TEXT } = await import('../web/i18n.js');
+  const name = TEXT.ko.title;
+  assert.equal(TEXT.en.title, name);
+  const page = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes(`<title>${name} - ${TEXT.ko.tagline}</title>`));
+  assert.ok(page.includes(`og:title" content="${name} - ${TEXT.ko.tagline} | ${TEXT.en.tagline}"`));
+});
