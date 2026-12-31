@@ -1,0 +1,10 @@
+{
+  // Cloudflare 에서 정한 Worker 이름도 ai-price 여야 한다.
+  "name": "ai-price",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "web", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "RESULTS", "class_name": "Results" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Results"] }],
+  "observability": { "enabled": true }
+}

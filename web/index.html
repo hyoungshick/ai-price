@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 조합 견적</title>
+<meta name="description" content="할 일을 검색하면 AI 모델 조합과 비용을 비교해 줍니다. Search a task and compare the cost of AI model combinations.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <a id="logo" href="#">AI 조합 견적</a>
+  <form id="find" role="search"><input id="q" type="search" autocomplete="off" list="hints"><datalist id="hints"></datalist><button id="go">검색</button></form>
+  <nav><a id="nav-prices" href="#prices"></a><a id="nav-history" href="#history"></a><button id="lang" type="button"></button></nav>
+</div></header>
+<main id="main" class="wrap" tabindex="-1"></main>
+</body>
+</html>

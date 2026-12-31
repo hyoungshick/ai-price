@@ -1,0 +1,431 @@
+{
+ "checked": "2026-12-31T14:00:00.000Z",
+ "boards": {
+  "text": "2026-12-21",
+  "webdev": "2026-12-23",
+  "agent": "2026-12-18"
+ },
+ "rate": 1325.9,
+ "models": [
+  {
+   "id": "opus",
+   "svc": "claude",
+   "name": "Claude Opus 5.6",
+   "ver": "5.6",
+   "i": 4,
+   "o": 20,
+   "c": 0.2,
+   "batch": 0.5,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "text": 7.2,
+    "webdev": 10,
+    "agent": 9.1
+   },
+   "est": true
+  },
+  {
+   "id": "fable",
+   "svc": "claude",
+   "name": "Claude Fable 5.2",
+   "ver": "5.2",
+   "i": 8,
+   "o": 40,
+   "c": 0.2,
+   "batch": 0.5,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "webdev": 9.1,
+    "agent": 10.3
+   },
+   "est": true
+  },
+  {
+   "id": "sonnet",
+   "svc": "claude",
+   "name": "Claude Sonnet 5.6",
+   "ver": "5.6",
+   "i": 2,
+   "o": 10,
+   "c": 0.1,
+   "batch": 0.5,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "webdev": 8.2,
+    "agent": 7.5
+   },
+   "est": true
+  },
+  {
+   "id": "haiku",
+   "svc": "claude",
+   "name": "Claude Haiku 5.5",
+   "ver": "5.5",
+   "i": 0.1,
+   "o": 0.5,
+   "c": 0.01,
+   "batch": 0.5,
+   "ctx": 1000000,
+   "long": [
+    100000,
+    5,
+    5
+   ],
+   "cap": {
+    "webdev": 4.2,
+    "agent": 4.2
+   },
+   "est": true
+  },
+  {
+   "id": "astra",
+   "svc": "chatgpt",
+   "name": "GPT-6.3 Astra",
+   "ver": "6.3",
+   "i": 8,
+   "o": 40,
+   "c": 0.4,
+   "batch": 0.5,
+   "ctx": 922000,
+   "long": [
+    272000,
+    2,
+    1.5
+   ],
+   "cap": {
+    "text": 10,
+    "webdev": 10.5,
+    "agent": 9.4
+   },
+   "est": false
+  },
+  {
+   "id": "sol",
+   "svc": "chatgpt",
+   "name": "GPT-6.2 Sol",
+   "ver": "6.2",
+   "i": 2,
+   "o": 10,
+   "c": 0.1,
+   "batch": 0.5,
+   "ctx": 922000,
+   "long": [
+    272000,
+    2,
+    1.5
+   ],
+   "cap": {
+    "webdev": 7.8,
+    "agent": 6.3
+   },
+   "est": true
+  },
+  {
+   "id": "terra",
+   "svc": "chatgpt",
+   "name": "GPT-6.1 Terra",
+   "ver": "6.1",
+   "i": 1,
+   "o": 5,
+   "c": 0.05,
+   "batch": 0.5,
+   "ctx": 922000,
+   "long": [
+    272000,
+    2,
+    1.5
+   ],
+   "cap": {
+    "webdev": 6.4,
+    "agent": 6.5
+   },
+   "est": true
+  },
+  {
+   "id": "luna",
+   "svc": "chatgpt",
+   "name": "GPT-6 Luna",
+   "ver": "6",
+   "i": 0.1,
+   "o": 0.5,
+   "c": 0.01,
+   "batch": 0.5,
+   "ctx": 922000,
+   "long": [
+    272000,
+    2,
+    1.5
+   ],
+   "cap": {
+    "webdev": 3.9,
+    "agent": 4
+   },
+   "est": true
+  },
+  {
+   "id": "carbon",
+   "svc": "gemini",
+   "name": "Gemini 4 Carbon",
+   "ver": "4",
+   "i": 4,
+   "o": 20,
+   "c": 0.2,
+   "batch": 0.5,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 8.6,
+    "webdev": 7.9,
+    "agent": 8
+   },
+   "est": false
+  },
+  {
+   "id": "neon",
+   "svc": "gemini",
+   "name": "Gemini 4 Neon",
+   "ver": "4",
+   "i": 3,
+   "o": 15,
+   "c": 0.15,
+   "batch": 0.5,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 7.6,
+    "webdev": 8,
+    "agent": 8.4
+   },
+   "est": false
+  },
+  {
+   "id": "helium",
+   "svc": "gemini",
+   "name": "Gemini Helium",
+   "ver": "",
+   "i": 1.5,
+   "o": 7.5,
+   "c": 0.075,
+   "batch": 0.5,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "webdev": 7.8,
+    "agent": 7.4
+   },
+   "est": true
+  },
+  {
+   "id": "dsflash",
+   "svc": "deepseek",
+   "name": "DeepSeek V4.1 Flash",
+   "ver": "4.1",
+   "i": 0.3,
+   "o": 1.2,
+   "c": 0.006,
+   "batch": 1,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "webdev": 6.6,
+    "agent": 5.2
+   },
+   "est": true
+  },
+  {
+   "id": "dspro",
+   "svc": "deepseek",
+   "name": "DeepSeek V4 Pro",
+   "ver": "4",
+   "i": 1.32,
+   "o": 3.96,
+   "c": 0.044,
+   "batch": 1,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "webdev": 3.9
+   },
+   "est": true
+  },
+  {
+   "id": "kimi",
+   "svc": "kimi",
+   "name": "Kimi K3.1 Pro",
+   "ver": "3.1",
+   "i": 2,
+   "o": 10,
+   "c": 0.2,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "webdev": 6.2,
+    "agent": 5.2
+   },
+   "est": true
+  },
+  {
+   "id": "kimiflash",
+   "svc": "kimi",
+   "name": "Kimi K3.2 Flash",
+   "ver": "3.2",
+   "i": 0.3,
+   "o": 1.2,
+   "c": 0.006,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "webdev": 8.4
+   },
+   "est": true
+  },
+  {
+   "id": "qwenmax",
+   "svc": "qwen",
+   "name": "Qwen4 Max",
+   "ver": "4",
+   "i": 1.5,
+   "o": 4.5,
+   "c": 0.075,
+   "batch": 1,
+   "ctx": 991808,
+   "long": null,
+   "cap": {
+    "text": 6.2,
+    "webdev": 7.4,
+    "agent": 5.3
+   },
+   "est": true
+  },
+  {
+   "id": "qwen35",
+   "svc": "qwen",
+   "name": "Qwen4 35B",
+   "ver": "4",
+   "i": 0.06,
+   "o": 0.36,
+   "c": 0.003,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "webdev": 3.5,
+    "agent": 4
+   },
+   "est": true
+  },
+  {
+   "id": "glm",
+   "svc": "glm",
+   "name": "GLM-5.4",
+   "ver": "5.4",
+   "i": 1.4,
+   "o": 4.4,
+   "c": 0.26,
+   "batch": 1,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "text": 5.6,
+    "webdev": 6.4,
+    "agent": 4.8
+   },
+   "est": true
+  },
+  {
+   "id": "glmflash",
+   "svc": "glm",
+   "name": "GLM-5.3 Flash",
+   "ver": "5.3",
+   "i": 0.15,
+   "o": 0.5,
+   "c": 0.03,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 5.2,
+    "webdev": 4.6,
+    "agent": 3.5
+   },
+   "est": false
+  },
+  {
+   "id": "minimax",
+   "svc": "minimax",
+   "name": "MiniMax M4",
+   "ver": "4",
+   "i": 0.8,
+   "o": 3.1,
+   "c": 0.05,
+   "batch": 1,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "webdev": 7.3,
+    "agent": 6.1
+   },
+   "est": true
+  },
+  {
+   "id": "minimaxflash",
+   "svc": "minimax",
+   "name": "MiniMax M3.1 Flash",
+   "ver": "3.1",
+   "i": 0.15,
+   "o": 0.6,
+   "c": 0.015,
+   "batch": 1,
+   "ctx": 1000000,
+   "long": null,
+   "cap": {
+    "webdev": 3.9,
+    "agent": 3.2
+   },
+   "est": true
+  },
+  {
+   "id": "grok",
+   "svc": "grok",
+   "name": "Grok 4.7",
+   "ver": "4.7",
+   "i": 2,
+   "o": 6,
+   "c": 0.5,
+   "batch": 0.8,
+   "ctx": 500000,
+   "long": [
+    200000,
+    2,
+    2
+   ],
+   "cap": {
+    "webdev": 5.2,
+    "agent": 4.2
+   },
+   "est": true
+  },
+  {
+   "id": "mistral",
+   "svc": "mistral",
+   "name": "Mistral Large 4",
+   "ver": "4",
+   "i": 0.7,
+   "o": 2.1,
+   "c": 0.07,
+   "batch": 0.5,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "webdev": 3.7,
+    "agent": 2.7
+   },
+   "est": true
+  }
+ ]
+}

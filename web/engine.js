@@ -1,0 +1,88 @@
+// 견적 계산. 화면과 서버에 기대지 않으며 시험도 이 파일을 그대로 쓴다.
+export const KINDS = ['extract', 'classify', 'translate', 'write', 'analyze', 'review', 'code'];
+const MIX = { extract: [.5, 0, .5], classify: [.5, 0, .5], translate: [.6, 0, .4], write: [.6, 0, .4], analyze: [.3, 0, .7], review: [.3, 0, .7], code: [0, .5, .5] };
+export const ability = (m, kind) => { let a = 0, w = 0; ['text', 'webdev', 'agent'].forEach((b, i) => { const x = MIX[kind][i]; if (x && m.cap[b] != null) { a += x * m.cap[b]; w += x; } }); if (w) return a / w; const v = Object.values(m.cap); return v.reduce((p, c) => p + c, 0) / v.length - 1; // 이 종류의 점수가 없으면 낮춰 잡는다
+ };
+export const at = ([a, b], q) => a + b * q;
+export const calls = (st, q) => Math.max(1, Math.ceil(at(st.n, q) - 1e-9));
+const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);
+const prior = (cap, d) => .985 / (1 + Math.exp(-(cap - d) / .85));
+const DONE = { done: 1, part: .5, fail: 0 };
+const pareto = list => { list.sort((x, y) => x.c - y.c || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
+const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
+
+export class Quote {
+  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {svcs, all, own, batch, cache}
+  constructor({ models, plans, log = [], shared, tpl, steps, qty, opt = {} }) {
+    Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty });
+    this.opt = { svcs: [], all: false, own: [], batch: false, cache: true, ...opt };
+    this.models = models; this.byId = Object.fromEntries(models.map(m => [m.id, m]));
+    this.allowed = models.filter(m => !this.opt.svcs.length || this.opt.svcs.includes(m.svc));
+    this.calib = this.#calib();
+  }
+  // 실제 비용 기록이 쌓이면 견적을 그쪽으로 옮기고 범위를 좁힌다.
+  #calib() {
+    const mine = this.log.filter(x => x.tpl === this.tpl && x.cost > 0 && x.est > 0).map(x => Math.log(Math.min(5, Math.max(.2, x.cost / x.est))));
+    const c = this.shared.calib.find(x => x[0] === this.tpl), n = c ? Math.min(20, c[1]) * .5 : 0, N = mine.length + n;
+    return { k: Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(.6 / Math.sqrt(N + 1)) };
+  }
+  // 한 단계의 토큰과 비용을 항목별로 나눈다.
+  parts(st, m, raw = false) {
+    const n = calls(st, this.qty), inp = at(st.in, this.qty), hit = this.opt.cache ? st.cache : 0, L = m.long && inp > m.long[0] ? m.long : [0, 1, 1];
+    const t = { calls: n, input: n * inp * (1 - hit), cached: n * inp * hit, output: n * st.out, reasoning: n * st.out * thinking(st.d) };
+    const f = (this.opt.batch && !st.live ? m.batch : 1) * (raw ? 1 : this.calib.k) / 1e6;
+    const c = { inputCost: t.input * m.i * L[1] * f, cachedCost: t.cached * m.c * L[1] * f, outputCost: (t.output + t.reasoning) * m.o * L[2] * f };
+    return { ...t, tokens: t.input + t.cached + t.output + t.reasoning, ...c, cost: c.inputCost + c.cachedCost + c.outputCost };
+  }
+  // 처음에는 능력과 난이도로 어림하고, 비슷한 단계의 기록이 쌓일수록 그 결과를 따라간다.
+  success(st, m) {
+    let a = 6 * prior(ability(m, st.kind), st.d), b = 6;
+    const near = (d, tpl, ver) => Math.exp(-Math.abs(d - st.d) / 1.5) * (tpl === this.tpl ? 1 : .6) * (ver === m.ver ? 1 : .4);
+    for (const x of this.log) x.steps.forEach((s, i) => { if (s.model !== m.id || s.kind !== st.kind) return; const w = near(s.d, x.tpl, s.ver); a += w * credit(x, i); b += w; });
+    for (const [tpl, kind, d, model, ver, n, sum] of this.shared.cells) if (model === m.id && kind === st.kind && n > 0) { const w = near(d, tpl, ver) * Math.min(20, n) * .5; a += w * sum / n; b += w; }
+    return a / b;
+  }
+  planFor(st, m) { const n = calls(st, this.qty); return this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code') && (n <= 30 || (st.kind === 'code' && n <= 500))); }
+  fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
+  option(st, m) { const plan = this.planFor(st, m); return { id: m.id, plan: plan?.id, c: plan ? 0 : this.parts(st, m).cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
+  total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, p: a.p * o.p }; }, { c: 0, p: 1 }); }
+  // 비용과 완수율에서 서로 밀리지 않는 조합만 남긴다. all 이면 고른 서비스를 모두 한 번 이상 쓴다.
+  frontier() {
+    if (!this.steps.length || !this.allowed.length) return [];
+    const need = this.opt.all ? this.opt.svcs : [], full = (1 << need.length) - 1; if (need.length > this.steps.length) return [];
+    let F = new Map([[0, [{ c: 0, p: 1, pick: [] }]]]);
+    for (const st of this.steps) {
+      const groups = new Map();
+      for (const m of this.allowed) { const bit = need.includes(m.svc) ? 1 << need.indexOf(m.svc) : 0, o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
+      const next = new Map();
+      for (const [mask, list] of F) for (const [bit, opts] of groups) { const best = pareto(opts), k = mask | bit; next.set(k, (next.get(k) || []).concat(list.flatMap(f => best.map(o => ({ c: f.c + o.c, p: f.p * o.p, pick: [...f.pick, o.id] }))))); }
+      F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > 1500) { const g = l.length / 1500; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
+    }
+    return F.get(full) || [];
+  }
+  list({ minP = 0, maxC = Infinity } = {}) {
+    let F = this.frontier().filter(f => f.p >= minP && f.c <= maxC); const items = [], seen = new Map();
+    const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
+    if (F.length) {
+      const top = F[F.length - 1].p, cheap = least(F.filter(f => f.p >= Math.min(.6, top * .75)), f => f.c / f.p), rec = F.find(f => f.p >= Math.max(cheap.p, Math.min(.8, top * .92))), best = F.find(f => f.p >= Math.max(rec.p, top - .01));
+      add(rec, 'rec'); add(cheap, 'low'); add(best, 'top');
+      const pool = F.filter(f => f.p >= cheap.p); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
+    }
+    if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (this.steps.length && t.p > 0 && t.p >= minP && t.c <= maxC) add({ ...t, pick }); }
+    return items;
+  }
+}
+const credit = (x, i) => (x.outcome === 'done' ? 1 : x.bad >= 0 ? (x.bad === i ? DONE[x.outcome] * .6 : 1) : 1 - (1 - DONE[x.outcome]) / x.steps.length);
+export { credit };
+export function sortItems(items, by) {
+  const rank = x => (x.badges.includes('rec') ? 0 : x.badges.includes('low') ? 1 : x.badges.includes('top') ? 2 : x.p >= .6 ? 3 : 4);
+  const f = { rec: (a, b) => rank(a) - rank(b) || a.c / a.p - b.c / b.p, low: (a, b) => a.c - b.c || b.p - a.p, top: (a, b) => b.p - a.p || a.c - b.c }[by];
+  return [...items].sort(f);
+}
+const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);
+// 브라우저에 저장된 기록과 받은 기록은 여기서만 받아들인다.
+export function clean(x, tpls) {
+  if (!x || !Array.isArray(x.steps) || !x.steps.length || !(x.outcome in DONE)) return null; const pair = v => (Array.isArray(v) ? [finite(v[0], 0), finite(v[1], 0)] : [1, 0]);
+  const steps = x.steps.slice(0, 12).map(s => ({ name: typeof s?.name === 'string' ? s.name.slice(0, 60) : '', key: Number.isInteger(s?.key) ? s.key : -1, kind: KINDS.includes(s?.kind) ? s.kind : 'write', d: finite(s?.d, 5, 0, 10), n: pair(s?.n), in: pair(s?.in), out: finite(s?.out, 500), cache: finite(s?.cache, 0, 0, 1), live: s?.live ? 1 : 0, model: String(s?.model || '').slice(0, 24), ver: String(s?.ver || '').slice(0, 12) }));
+  return { id: String(x.id || ''), task: String(x.task || '').slice(0, 200), tpl: tpls.has(x.tpl) ? x.tpl : 'general', qty: finite(x.qty, 1, 1), steps, outcome: x.outcome, bad: Number.isInteger(x.bad) && x.bad < steps.length ? x.bad : -1, cost: finite(x.cost, 0), est: finite(x.est, 0), at: finite(x.at, 0, 0, 1e14) };
+}

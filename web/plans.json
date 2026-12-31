@@ -1,0 +1,12 @@
+{ "checked": "2026-12-31", "plans": [
+ { "id": "go", "svc": "chatgpt", "name": "ChatGPT Go", "usd": 8, "models": ["luna"] },
+ { "id": "plus", "svc": "chatgpt", "name": "ChatGPT Plus", "usd": 20, "models": ["astra", "sol"] },
+ { "id": "gpro", "svc": "chatgpt", "name": "ChatGPT Pro", "usd": 100, "models": ["astra", "sol"] },
+ { "id": "cpro", "svc": "claude", "name": "Claude Pro", "usd": 20, "models": ["opus", "sonnet", "haiku"] },
+ { "id": "cmax", "svc": "claude", "name": "Claude Max", "usd": 100, "models": ["opus", "sonnet", "haiku", "fable"] },
+ { "id": "aiplus", "svc": "gemini", "name": "Google AI Plus", "usd": 4.99, "models": ["helium"] },
+ { "id": "aipro", "svc": "gemini", "name": "Google AI Pro", "usd": 19.99, "models": ["helium", "neon"] },
+ { "id": "aiultra", "svc": "gemini", "name": "Google AI Ultra", "usd": 99.99, "models": ["helium", "neon", "carbon"] },
+ { "id": "kplus", "svc": "kimi", "name": "Kimi Plus", "usd": 19, "models": ["kimi"] },
+ { "id": "glmlite", "svc": "glm", "name": "GLM Coding Lite", "usd": 18, "models": ["glmflash"], "code": true }
+] }

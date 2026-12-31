@@ -1,0 +1,42 @@
+name: 가격과 능력 갱신
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/**', '.github/workflows/update.yml']
+permissions:
+  contents: write
+  issues: write
+concurrency: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: update
+        run: node scripts/update.mjs
+      - run: npm test
+      - name: 바뀐 자료 올리기
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add web/catalog.json
+          git diff --cached --quiet && exit 0
+          git commit -m "가격과 능력 자료 갱신"
+          git pull --rebase origin main
+          git push
+      - name: 확인할 것이 있거나 실패하면 이슈로 알리기
+        if: failure() || steps.update.outputs.warn != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WARN: ${{ steps.update.outputs.warn }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="${WARN:-갱신이 실패했습니다. 이전 자료를 그대로 씁니다.} $RUN"
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search '자동 갱신 확인 in:title' --json number,body --jq '.[0].number // empty')
+          [ -n "$open" ] || gh issue create -R "$GITHUB_REPOSITORY" --title '자동 갱신 확인' --body "$body"
