@@ -10,11 +10,15 @@ test('비용을 손으로 셈한 값과 맞춘다', () => {
   const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .15 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .85 * .2 / 1e6) < 1e-9);
 });
 test('모든 작업에 추천, 최저가, 고품질이 있고 앞뒤가 맞는다', () => { for (const t of TASKS) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of ['rec', 'low', 'top']) assert.ok(f(b), t.id + b); assert.ok(f('low').c <= f('rec').c && f('rec').c <= f('top').c && f('top').p >= f('rec').p); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
-test('고른 조합보다 싸고 나은 조합이 없다', () => { const a = q('sec'); let F = [{ c: 0, p: 1 }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p }; })); for (const x of a.list().filter(x => x.badges.length)) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); });
+test('고른 조합보다 싸고 나은 조합이 없다', () => { const a = q('sec', { opt: { max: 0 } }); let F = [{ c: 0, p: 1 }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p }; })); for (const x of a.list().filter(x => x.badges.length)) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); });
 test('고른 서비스만 쓰고, 모두 쓰기도 지킨다', () => {
   const svcs = ['claude', 'deepseek'], set = x => new Set(x.pick.map(id => M[id].svc)); for (const x of q('survey', { opt: { svcs } }).list()) for (const s of set(x)) assert.ok(svcs.includes(s));
   const all = q('survey', { opt: { svcs, all: true } }).list(); assert.ok(all.length); for (const x of all) assert.equal(set(x).size, 2);
   assert.equal(q('blog', { opt: { svcs: ['claude', 'deepseek', 'glm'], all: true } }).list().length, 0);
+});
+test('서비스 수 한도 안에서 가장 나은 조합을 고른다', () => {
+  for (const max of [1, 2]) { const a = q('sec', { opt: { max } }); let F = [{ c: 0, p: 1, s: [] }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p, s: [...new Set([...f.s, m.svc])] }; }).filter(x => x.s.length <= max)); for (const x of a.list()) { assert.ok(new Set(x.pick.map(id => M[id].svc)).size <= max); if (x.badges.length) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); } }
+  const t0 = Date.now(); q('app').list(); assert.ok(Date.now() - t0 < 400);
 });
 const rec = (o, bad, pick) => clean({ id: 'a', task: '논문 서베이 초안', tpl: 'survey', qty: 100, outcome: o, bad, cost: 4, est: 2, steps: taskById.survey.steps.map((s, i) => ({ ...s, key: i, model: pick[i], ver: M[pick[i]].ver })) }, new Set(TASKS.map(t => t.id)));
 test('실패 기록은 그 단계의 모델을 밀어내고 완수 기록은 끌어올린다', () => {

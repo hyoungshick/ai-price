@@ -12,10 +12,10 @@ const pareto = list => { list.sort((x, y) => x.c - y.c || y.p - x.p); let best =
 const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 
 export class Quote {
-  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {svcs, all, own, batch, cache}
+  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {svcs, all, max, own, batch, cache}
   constructor({ models, plans, log = [], shared, tpl, steps, qty, opt = {} }) {
     Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty });
-    this.opt = { svcs: [], all: false, own: [], batch: false, cache: true, ...opt };
+    this.opt = { svcs: [], all: false, own: [], batch: false, cache: true, max: 2, ...opt };
     this.models = models; this.byId = Object.fromEntries(models.map(m => [m.id, m]));
     this.allowed = models.filter(m => !this.opt.svcs.length || this.opt.svcs.includes(m.svc));
     this.calib = this.#calib();
@@ -46,19 +46,21 @@ export class Quote {
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
   option(st, m) { const plan = this.planFor(st, m); return { id: m.id, plan: plan?.id, c: plan ? 0 : this.parts(st, m).cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
   total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, p: a.p * o.p }; }, { c: 0, p: 1 }); }
-  // 비용과 완수율에서 서로 밀리지 않는 조합만 남긴다. all 이면 고른 서비스를 모두 한 번 이상 쓴다.
+  // 비용과 완수율에서 서로 밀리지 않는 조합만 남긴다. max 는 함께 쓸 서비스 수의 한도(0 은 제한 없음)이고,
+  // all 이면 고른 서비스를 모두 한 번 이상 쓴다.
   frontier() {
     if (!this.steps.length || !this.allowed.length) return [];
-    const need = this.opt.all ? this.opt.svcs : [], full = (1 << need.length) - 1; if (need.length > this.steps.length) return [];
+    const { all, svcs } = this.opt, need = all ? svcs : [], max = this.opt.max && Math.max(this.opt.max, need.length); if (need.length > this.steps.length) return [];
+    const track = max ? [...new Set(this.allowed.map(m => m.svc))] : need, bitOf = v => (track.includes(v) ? 1 << track.indexOf(v) : 0), must = need.reduce((a, v) => a | bitOf(v), 0), count = x => { let n = 0; for (; x; x &= x - 1) n++; return n; };
     let F = new Map([[0, [{ c: 0, p: 1, pick: [] }]]]);
     for (const st of this.steps) {
-      const groups = new Map();
-      for (const m of this.allowed) { const bit = need.includes(m.svc) ? 1 << need.indexOf(m.svc) : 0, o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
-      const next = new Map();
-      for (const [mask, list] of F) for (const [bit, opts] of groups) { const best = pareto(opts), k = mask | bit; next.set(k, (next.get(k) || []).concat(list.flatMap(f => best.map(o => ({ c: f.c + o.c, p: f.p * o.p, pick: [...f.pick, o.id] }))))); }
-      F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > 1500) { const g = l.length / 1500; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
+      const groups = new Map(), next = new Map();
+      for (const m of this.allowed) { const bit = bitOf(m.svc), o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
+      for (const [bit, l] of groups) groups.set(bit, pareto(l));
+      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, p: f.p * o.p, pick: [...f.pick, o.id] }); next.set(k, l); }
+      F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > 600) { const g = l.length / 600; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
     }
-    return F.get(full) || [];
+    return pareto([...F].filter(([k]) => (k & must) === must).flatMap(([, l]) => l));
   }
   list({ minP = 0, maxC = Infinity } = {}) {
     let F = this.frontier().filter(f => f.p >= minP && f.c <= maxC); const items = [], seen = new Map();
