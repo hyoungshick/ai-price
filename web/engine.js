@@ -10,14 +10,26 @@ export const ability = (m, kind) => {
 export const at = ([a, b], q) => a + b * q;
 export const calls = (st, q) => Math.max(1, Math.ceil(at(st.n, q) - 1e-6));
 const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);
-const prior = (cap, d) => .985 / (1 + Math.exp(-(cap - d) / .85));
+// 공개 실측 자료에서 구한 값. 구하는 방법은 scripts/calibrate.py 와 화면의 '추정 방법'에 있다.
+export const FIT = {
+  slope: .574, // 사람이 걸리는 시간이 두 배가 될 때 성공 로짓이 줄어드는 양 (METR 실행 기록)
+  half: 485, skill: 4.4, // 능력 4.4 인 모델은 사람이 485분 걸리는 일을 반쯤 해낸다. 종합 점수(ECI)가 그 무렵과 같은 Claude Opus 4.6 의 METR 실측값이다.
+  gain: { code: .22, work: .13 }, // 능력 1점이 올려 주는 로짓. 지금 모델들의 Vals Index 점수에 맞춘 기울기다.
+  same: .243, reach: 2.433 // 실패한 일을 더 나은 모델에게 넘겼을 때의 성공률 (METR 실행 기록)
+};
+const TOP = .99, logit = p => Math.log(p / (1 - p));
+// 사람이 minutes 분 걸리는 일을 능력 cap 인 모델이 해낼 비율
+export const curve = (minutes, cap, kind) => Math.min(TOP, 1 / (1 + Math.exp(-(FIT.slope * Math.log2(FIT.half / minutes) + (cap - FIT.skill) * (kind === 'code' ? FIT.gain.code : FIT.gain.work)))));
+// 성공률 p 인 조합이 실패한 일을 성공률 best 인 조합에게 다시 맡겼을 때의 최종 성공률. best 만 쓴 것보다 낮아지지는 않는다.
+export const handover = (p, best) => Math.max(best, p + (1 - p) * best * (1 - (1 - FIT.same) * Math.exp(-Math.max(0, logit(best) - logit(Math.max(1e-6, p))) / FIT.reach)));
+const load = st => 2 ** st.d;
 const DONE = { done: 1, part: .5, fail: 0 };
 // 구독에 든 모델은 추가 비용이 0원이지만 사용 한도를 쓴다. 순서를 정할 때만 API 비용의 백만분의 1을 매겨,
 // 추가 비용이 같으면 구독을 덜 쓰는 쪽이 앞선다. u 는 순서를 정하는 값이고 c 는 실제로 더 내는 돈이다.
 const SHADE = 1e-6;
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
-// 추천은 최고 성공률과 이만큼(%포인트)까지만 떨어지는 조합에서 고른다. 반은 실패하는 조합에는 가성비를 붙이지 않는다.
-export const NEAR = 5, BADGES = ['rec', 'top', 'low'];
+// 비용이 10배가 되면 성공률이 이만큼(%포인트)은 올라야 더 비싼 조합이 가성비가 된다. 반은 실패하는 조합에는 가성비를 붙이지 않는다.
+export const WORTH = 7, NEAR = 5, BADGES = ['rec', 'top', 'low'];
 const FAIR = .5, pct = x => Math.round(x.p * 100);
 const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 
@@ -26,8 +38,8 @@ export const table = list => Object.assign(Object.create(null), Object.fromEntri
 
 export class Quote {
   // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {models, svcs, all, one, max, own, batch, cache}
-  constructor({ models, plans, log = [], shared, tpl, steps, qty, opt = {} }) {
-    Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty });
+  constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, opt = {} }) {
+    Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes }); this.load = steps.reduce((a, s) => a + load(s), 0) || 1;
     this.opt = { models: null, svcs: [], all: false, one: false, own: [], batch: false, cache: true, max: 2, ...opt };
     this.models = models; this.byId = table(models);
     this.allowed = models.filter(m => (!this.opt.models || this.opt.models.includes(m.id)) && (!this.opt.svcs.length || this.opt.svcs.includes(m.svc)));
@@ -47,9 +59,11 @@ export class Quote {
     const c = { inputCost: t.input * m.i * L[1] * f, cachedCost: t.cached * m.c * L[1] * f, outputCost: (t.output + t.reasoning) * m.o * L[2] * f };
     return { ...t, tokens: t.input + t.cached + t.output + t.reasoning, ...c, cost: c.inputCost + c.cachedCost + c.outputCost };
   }
-  // 처음에는 능력과 난이도로 어림하고, 비슷한 단계의 기록이 쌓일수록 그 결과를 따라간다.
+  // 일 전체의 성공률을 단계의 몫만큼 나눈다. 한 모델이 다 하면 단계를 어떻게 나누어도 곱이 일 전체의 성공률과 같다.
+  prior(st, m) { return curve(this.minutes, ability(m, st.kind), st.kind) ** (load(st) / this.load); }
+  // 처음에는 사람이 걸리는 시간과 능력으로 어림하고, 비슷한 단계의 기록이 쌓일수록 그 결과를 따라간다.
   success(st, m) {
-    let a = 6 * prior(ability(m, st.kind), st.d), b = 6;
+    let a = 6 * this.prior(st, m), b = 6;
     const near = (d, tpl, ver) => Math.exp(-Math.abs(d - st.d) / 1.5) * (tpl === this.tpl ? 1 : .6) * (ver === m.ver ? 1 : .4);
     for (const x of this.log) x.steps.forEach((s, i) => { if (s.model !== m.id || s.kind !== st.kind) return; const w = near(s.d, x.tpl, s.ver); a += w * credit(x, i); b += w; });
     // 모두의 통계는 다 합쳐도 처음 추정의 두 배 무게까지만 쓴다.
@@ -88,15 +102,18 @@ export class Quote {
     }
     return pareto([...F].filter(([k]) => (k & must) === must).flatMap(([, l]) => l));
   }
+  // 화면에 보이는 %로 견주어 성공률이 가장 높은 것 가운데 가장 싼 조합
+  best(F = this.frontier()) { const peak = pct(F[F.length - 1]); return least(F.filter(f => pct(f) === peak), f => f.u); }
+  // x 로 먼저 하고, 실패한 만큼만 best 로 다시 할 때의 평균 비용과 최종 성공률. x 가 best 면 한 번만 한다.
+  redo(x, best) { const again = x.pick.join() !== best.pick.join(), k = again ? 1 - x.p : 0; return { again, c: x.c + k * best.c, u: x.u + k * best.u, p: again ? handover(x.p, best.p) : x.p, best }; }
   list({ minP = 0, maxC = Infinity } = {}) {
     let F = this.frontier().filter(f => f.p >= minP && f.c <= maxC); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
-      // 화면에 보이는 %로 견준다. 비용은 모두 재시도까지 넣은 값(비용 ÷ 성공률)이다.
-      const peak = pct(F[F.length - 1]), value = l => least(l, f => f.u / f.p), fair = F.filter(f => f.p >= FAIR);
-      const cheap = value(fair.length ? fair : [F[F.length - 1]]), rec = value(F.filter(f => peak - pct(f) <= NEAR)), best = value(F.filter(f => pct(f) === peak));
-      add(rec, 'rec'); add(best, 'top'); add(cheap, 'low');
-      const pool = F.filter(f => f.p >= cheap.p); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
+      // 추천: 먼저 써 보고 실패하면 품질 우선으로 넘길 때 평균 비용이 가장 낮은 조합. 최종 성공률은 품질 우선보다 낮아지지 않는다.
+      const best = this.best(F), rec = least(F, f => this.redo(f, best).u), fair = F.filter(f => f.p >= FAIR), cheap = fair.length && least(fair, f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
+      add(rec, 'rec'); add(best, 'top'); if (cheap) add(cheap, 'low'); for (const x of items) if (x.badges.includes('rec')) x.redo = this.redo(rec, best);
+      const pool = F.filter(f => f.p >= Math.min(rec.p, cheap ? cheap.p : 1)); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
     }
     if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (this.steps.length && t.p > 0 && t.p >= minP && t.c <= maxC) add({ ...t, pick }); }
     return items;

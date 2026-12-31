@@ -19,6 +19,9 @@ export class Locale {
   fromUsd(v) { return this.lang === 'ko' ? Math.round(v * this.rate) : +v.toFixed(2); }
   num(n) { return Math.round(n).toLocaleString('en-US'); }
   // 큰 수를 줄여 적는다. 274만, 2.7M
+  // 사람이 걸리는 시간
+  time(m) { const ko = this.lang === 'ko', h = m / 60; if (m < 1) return ko ? '1분 미만' : 'under 1 min'; if (m < 60) return Math.round(m) + (ko ? '분' : ' min'); const v = h < 10 ? +h.toFixed(1) : Math.round(h); return ko ? this.num0(v) + '시간' : `${this.num0(v)} hour${v === 1 ? '' : 's'}`; }
+  num0(v) { return v.toLocaleString('en-US'); }
   // 어림한 토큰 수. 잰 값처럼 보이지 않게 앞 두 자리만 남긴다.
   rough(n) { return this.short(n ? +n.toPrecision(2) : 0); }
   short(n) { const f = (v, u) => (v >= 100 ? this.num(v) : String(+v.toFixed(1))) + u; return this.lang === 'ko' ? (n >= 1e8 ? f(n / 1e8, '억') : n >= 1e4 ? f(n / 1e4, '만') : this.num(n)) : n >= 1e9 ? f(n / 1e9, 'B') : n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e3 ? f(n / 1e3, 'K') : this.num(n); }

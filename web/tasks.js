@@ -4,7 +4,11 @@ const U = { day: ['일', 'days', 'day', '일', '-?days?'], paper: ['편', 'paper
 // 다른 단위로 적은 분량을 바꾸는 비율. 90분은 2시간, 책 한 권은 250쪽쯤으로 본다.
 U.hour[6] = [['분|min(?:ute)?s?', 1 / 60]]; U.doc[6] = [['쪽|페이지|장|-?pages?', 1 / 15], ['권|books?', 17]];
 U.page[6] = [['권|books?', 250], ['분|min(?:ute)?s?', .5], ['자|char(?:acter)?s?', 1 / 1000], ['단어|words?', 1 / 300]]; U.ep[6] = [['자|char(?:acter)?s?', 1 / 5500], ['words?', 1 / 2000]];
-const T = (id, ko, en, unit, qty, steps) => ({ id, name: [ko, en], unit: U[unit], qty, steps });
+// 숙련된 사람이 할 때 걸리는 시간(분). [기본, 분량 하나마다]. 분량이 서로 따로인 일은 하나만 셈하고, 성공률도 하나마다의 값이다.
+const TIME = { survey: [120, 40], papersum: [0, 45], paper: [0, 180], proof: [0, 10], trans: [0, 60], docsum: [0, 30], minutes: [0, 90], slides: [60, 20], report: [120, 60], essay: [60, 60], mail: [0, 10], trip: [60, 30], web: [240, 240], app: [0, 480], bug: [0, 60], review: [0, 40], sec: [120, 20], data: [0, 240], extract: [0, 3], label: [0, .3], chat: [0, 8], rag: [0, 5], research: [0, 480], blog: [0, 120], quiz: [0, 20], story: [0, 480], law: [0, 120], general: [0, 120] };
+const EACH = new Set(['papersum', 'paper', 'docsum', 'mail', 'bug', 'review', 'data', 'extract', 'label', 'chat', 'rag', 'research', 'blog', 'story', 'law', 'general']);
+export const minutesOf = (t, qty) => t.time[0] + t.time[1] * (t.each ? 1 : qty);
+const T = (id, ko, en, unit, qty, steps) => ({ id, name: [ko, en], unit: U[unit], qty, steps, time: TIME[id], each: EACH.has(id) });
 export const TASKS = [
   T('survey', '논문 서베이', 'Literature survey', 'paper', 30, [s('논문별 요약', 'Summarize each paper', 'extract', 3, [0, 1], [2e4, 0], 1000), s('주제 분류', 'Group by topic', 'analyze', 5, [1, 0], [2000, 1000], 5000), s('초안 작성', 'Write the draft', 'write', 6.5, [6, 0], [1e4, 300], 4000), s('사실 확인과 검토', 'Check facts and review', 'review', 6.5, [2, 0], [3e4, 300], 3000)]),
   T('papersum', '논문 요약', 'Paper summary', 'paper', 1, [s('요약', 'Summarize', 'extract', 4, [0, 1], [25e3, 0], 1500)]),

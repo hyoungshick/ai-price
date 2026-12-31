@@ -47,3 +47,7 @@ npm run dev
 코드는 [MIT 라이선스](LICENSE)입니다. 자료는 위 표에 적은 각 출처의 조건을 따릅니다.
 
 Hersoft의 개인 개발 프로그램이며 소개하는 AI 회사와 관계가 없습니다.
+
+## 성공률의 근거
+
+성공률은 사람이 걸리는 시간과 모델의 능력으로 계산합니다. 상수는 [METR Time Horizon 1.1](https://metr.org/time-horizons/)(CC BY 4.0)의 실행 기록에서 `scripts/calibrate.py`로 구했고, 모델 사이의 차이는 [Vals Index](https://www.vals.ai/benchmarks/vals_index), 기준점은 [Epoch AI](https://epoch.ai/benchmarks)(CC BY 4.0)의 ECI에 맞췄습니다. 일마다 걸리는 시간(`web/tasks.js`의 `TIME`)은 어림한 값입니다. 자세한 내용과 한계는 화면의 "추정 방법"에 있습니다.

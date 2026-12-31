@@ -1,15 +1,15 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Quote, sortItems, clean, ability, NEAR } from '../web/engine.js'; import { TASKS, taskById, match, amount, digits, EXAMPLES } from '../web/tasks.js'; import { TEXT } from '../web/i18n.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
+import { Quote, sortItems, clean, ability, curve, handover, FIT, NEAR, WORTH, BADGES } from '../web/engine.js'; import { TASKS, minutesOf, taskById, match, amount, digits, EXAMPLES } from '../web/tasks.js'; import { TEXT } from '../web/i18n.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
 const cat = JSON.parse(readFileSync(new URL('../web/catalog.json', import.meta.url))), { plans } = JSON.parse(readFileSync(new URL('../web/plans.json', import.meta.url)));
 const M = Object.fromEntries(cat.models.map(m => [m.id, m]));
-const q = (id, o = {}) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: taskById[id].qty, ...o });
+const q = (id, o = {}) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: taskById[id].qty, minutes: minutesOf(taskById[id], o.qty || taskById[id].qty), ...o });
 test('비용을 손으로 셈한 값과 맞춘다', () => {
   const m = { id: 'x', svc: 'x', i: 4, o: 20, c: .2, batch: .5, long: null, ctx: 1e6, cap: { text: 9 } }, a = new Quote({ models: [m], plans: [], tpl: 'survey', steps: taskById.survey.steps, qty: 100 });
   assert.ok(Math.abs(a.parts(taskById.survey.steps[0], m).cost - 100 * (2e4 * 4 + 1500 * 20) / 1e6) < 1e-9);
   const L = { ...m, i: .1, o: .5, long: [1e5, 5, 5] }; assert.ok(Math.abs(new Quote({ models: [L], plans: [], tpl: 'x', steps: [], qty: 1 }).parts({ ...taskById.survey.steps[0], n: [1, 0], in: [2e5, 0] }, L).cost - (2e5 * .5 + 1500 * 2.5) / 1e6) < 1e-9);
   const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .15 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .85 * .2 / 1e6) < 1e-9);
 });
-test('모든 작업에 추천, 최저가, 고품질이 있고 앞뒤가 맞는다', () => { for (const t of TASKS) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of ['rec', 'low', 'top']) assert.ok(f(b), t.id + b); assert.ok(f('low').c <= f('rec').c && f('rec').c <= f('top').c && f('top').p >= f('rec').p); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
+test('모든 작업에 추천, 품질 우선, 가성비가 있고 추천이 맨 앞에 온다', () => { for (const t of TASKS) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of BADGES) assert.equal(!!f(b), b !== 'low' || Math.max(...q(t.id).frontier().map(x => x.p)) >= .5, t.id + b); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
 test('고른 조합보다 싸고 나은 조합이 없다', () => { const a = q('sec', { opt: { max: 0 } }); let F = [{ c: 0, p: 1 }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p }; })); for (const x of a.list().filter(x => x.badges.length)) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); });
 test('고른 서비스만 쓰고, 모두 쓰기도 지킨다', () => {
   const svcs = ['claude', 'deepseek'], set = x => new Set(x.pick.map(id => M[id].svc)); for (const x of q('survey', { opt: { svcs } }).list()) for (const s of set(x)) assert.ok(svcs.includes(s));
@@ -46,7 +46,10 @@ test('두 탭이 번갈아 저장해도 기록을 잃지 않는다', async () =>
 test('저장에 실패하면 실패했다고 알린다', async () => { const r = new Records(new Disk(null), TPLS, ''); assert.deepEqual(await r.add(one('a')), { local: false, sent: false }); await assert.rejects(r.remove('a')); });
 test('통계 서버가 끊겨도 기록은 브라우저에 남는다', async () => { const r = new Records(new Disk(area()), TPLS, 'https://x/', async () => { throw new Error('off'); }); await r.load(); assert.deepEqual(await r.add(one('a')), { local: true, sent: false }); assert.equal(r.mine.length, 1); });
 test('가져온 기록은 한 번만 더하고 이상한 파일은 거절한다', () => { const r = new Records(new Disk(area()), TPLS, ''); assert.equal(r.merge([one('a'), one('a'), one('b'), { x: 1 }]), 2); assert.equal(r.merge([one('a')]), 0); assert.equal(r.merge('x'), -1); assert.equal(r.merge([{}]), -1); });
-test('안내문의 성공률 숫자가 계산과 같다', () => { const p = gap => { const m = { id: 'x', svc: 'x', i: 1, o: 1, c: 1, batch: 1, ver: '1', cap: { text: 5 + gap, webdev: 5 + gap, agent: 5 + gap } }; return Math.round(new Quote({ models: [m], plans: [], tpl: 'x', steps: [], qty: 1 }).success({ kind: 'write', d: 5 }, m) * 100); }; assert.deepEqual([p(0), p(1), p(2)], [49, 75, 90]); });
+test('안내문의 숫자가 계산과 같다', () => {
+  const at7h = half => Math.round(100 / (1 + (420 / half) ** (FIT.slope / Math.LN2))), n = START.minP;
+  for (const T of [TEXT.ko, TEXT.en]) { assert.ok(T.gFact4.includes(at7h(103) + '%') && T.gFact4.includes(at7h(396) + '%')); assert.ok(T.gPick2.includes(n + '%')); }
+});
 test('때와 돈을 두 언어로 적는다', () => { const ko = new Locale('ko', 1300), en = new Locale('en', 1300); assert.equal(ko.money(2), '2,600원'); assert.equal(en.money(2), '$2.00'); assert.equal(ko.ago('2026-12-31T00:00:00Z', Date.parse('2026-12-31T03:10:00Z')), '3시간 전'); assert.equal(en.short(2740000), '2.7M'); assert.equal(ko.short(2740000), '274만'); });
 test('링크로 열어도 호출 수와 비용이 같다', async () => { const { calls } = await import('../web/engine.js'); for (const want of [1, 7, 77, 1001, 99999]) for (const qty of [3, 30, 77, 1000]) { const a = new Search(); a.text = 'x'; a.setTask('review', qty); a.steps[0].n = a.steps[0].n.map(v => v * want / qty); a.own = true; assert.equal(calls(a.steps[0], qty), want); const b = new Search(); b.fromHash('#' + a.toHash('list'), cat.models); assert.equal(calls(b.steps[0], b.qty), want); } });
 test('분량을 자연스럽게 적는다', () => { const ko = new Locale('ko', 1300), en = new Locale('en', 1300), u = id => taskById[id].unit; assert.equal(ko.count(30, u('review')), '30건'); assert.equal(ko.count(5, u('app')), '기능 5개'); assert.equal(en.count(1, u('app')), '1 feature'); assert.equal(en.count(5, u('app')), '5 features'); });
@@ -79,23 +82,24 @@ test('금액 기준은 값이 서로 다를 때만 고르게 한다', () => { co
 test('구독 사용량은 같은 양을 API 로 썼을 때의 금액이다', () => { const pick = ['opus', 'haiku', 'sol', 'opus'], a = q('survey', { qty: 5, opt: { own: ['cpro'] } }), u = a.planUse(pick), api = q('survey', { qty: 5 }); assert.equal(u.length, 1); assert.equal(u[0].plan.id, 'cpro'); assert.ok(Math.abs(u[0].worth + a.total(pick).c - api.total(pick).c) < 1e-9); assert.ok(u[0].tokens > 0); assert.equal(api.planUse(pick).length, 0); });
 test('단계가 하나면 조합 방식을 고르게 하지 않는다', () => { const s = new Search(); s.ask('영어 메일 답장 쓰기', []); assert.deepEqual(s.mixes(cat.models), []); s.ask('논문 리뷰', []); assert.deepEqual(s.mixes(cat.models), ['any', 'svc', 'one']); s.ask('논문 100편 요약해서 서베이 초안', []); assert.deepEqual(s.mixes(cat.models), ['any', 'two', 'svc', 'one']); s.filter.models = ['opus', 'haiku']; assert.deepEqual(s.mixes(cat.models), ['any', 'one']); });
 test('구독으로 모두 추가 비용이 없어도 구독을 덜 쓰는 쪽을 앞세운다', () => {
-  const own = plans.map(p => p.id), use = (a, x) => a.planUse(x.pick).reduce((s, u) => s + u.worth, 0); let split = 0;
-  for (const t of TASKS) {
-    const a = q(t.id, { opt: { own } }), l = a.list(), f = b => l.find(x => x.badges.includes(b)); if (!l.length || l.some(x => x.badges.length && x.c > 0)) continue;
-    assert.ok(use(a, f('low')) <= use(a, f('rec')) + 1e-12 && use(a, f('rec')) <= use(a, f('top')) + 1e-12, t.id); if (f('low') !== f('top')) split++;
-    // 표시가 붙은 조합보다 앞 순서이면서 성공률도 높은 모델이 없다.
-    for (const b of ['rec', 'low', 'top']) assert.ok(!l.some(x => x.u < f(b).u - 1e-15 && x.p > f(b).p + 1e-9), t.id + b);
-  }
-  assert.ok(split > 10);
+  const own = plans.map(p => p.id); let split = 0;
+  for (const t of TASKS) { const a = q(t.id, { opt: { own } }), l = a.list(), f = b => l.find(x => x.badges.includes(b)); if (l.some(x => x.badges.length && x.c > 0)) continue; assert.ok(f('rec').redo.u <= f('top').u && (!f('low') || f('low').u <= f('top').u), t.id); if (f('low') !== f('top')) split++; }
+  assert.ok(split > 8);
 });
 test('구독이 없으면 순서를 정하는 값은 실제 비용과 같다', () => { for (const x of q('survey').list()) assert.equal(x.u, x.c); });
 
 test('추천, 품질 우선, 가성비가 화면에 적은 기준 그대로다', () => {
-  const pct = x => Math.round(x.p * 100), v = x => x.u / x.p;
-  for (const t of TASKS) for (const own of [[], ['cmax', 'gpro']]) for (const minP of [0, .8]) {
-    const a = q(t.id, { opt: { own, max: 0 } }), l = a.list({ minP }), F = a.frontier().filter(x => x.p >= minP), f = b => l.find(x => x.badges.includes(b)), peak = Math.max(...F.map(pct)), low = l => Math.min(...l.map(v)), same = (x, y) => Math.abs(x - y) <= 1e-9 * Math.abs(y);
-    assert.equal(pct(f('top')), peak, t.id); assert.ok(peak - pct(f('rec')) <= NEAR, t.id); assert.ok(same(v(f('rec')), low(F.filter(x => peak - pct(x) <= NEAR))), t.id); assert.ok(same(v(f('low')), low(F.filter(x => x.p >= .5))), t.id);
-    const s = sortItems(l, 'rec'), rest = s.filter(x => !x.badges.length), band = x => Math.max(0, Math.ceil((peak - pct(x)) / NEAR) - 1); assert.ok(s[0].badges.includes('rec')); assert.ok(rest.every((x, i) => !i || band(rest[i - 1]) <= band(x)), t.id);
+  const pct = x => Math.round(x.p * 100), near = (x, y) => Math.abs(x - y) <= 1e-9 * Math.abs(y) + 1e-15;
+  for (const t of TASKS) for (const own of [[], ['cmax', 'gpro']]) for (const minP of [0, .7]) {
+    const a = q(t.id, { opt: { own, max: 0 } }), l = a.list({ minP }), F = a.frontier().filter(x => x.p >= minP), f = b => l.find(x => x.badges.includes(b)); if (!F.length) { assert.equal(l.length, 0); continue; }
+    const top = f('top'), rec = f('rec'), worth = x => WORTH / 100 * Math.log10(Math.max(x.u, 1e-12)) - x.p, fair = F.filter(x => x.p >= .5);
+    assert.equal(pct(top), Math.max(...F.map(pct)), t.id); assert.ok(near(rec.redo.u, Math.min(...F.map(x => a.redo(x, top).u))), t.id); assert.ok(rec.redo.u <= top.u + 1e-15 && rec.redo.p >= top.p - 1e-12, t.id);
+    if (fair.length) assert.ok(near(worth(f('low')), Math.min(...fair.map(worth))), t.id); else assert.ok(!f('low'), t.id);
+    const rest = sortItems(l, 'rec').filter(x => !x.badges.length), band = x => Math.max(0, Math.ceil((pct(top) - pct(x)) / NEAR) - 1); assert.ok(rest.every((x, i) => !i || band(rest[i - 1]) <= band(x)), t.id);
   }
 });
-test('처음 조건은 조합 제한 없음, 성공률 80% 이상이고 모든 작업에 결과가 있다', () => { assert.equal(START.mix, 'any'); assert.equal(START.minP, 80); for (const t of TASKS) assert.ok(q(t.id, { opt: { max: 0 } }).list({ minP: .8 }).length, t.id); });
+test('한 모델이 다 하면 단계를 나누어도 일 전체의 성공률이 같다', () => { for (const t of TASKS.filter(t => new Set(t.steps.map(s => s.kind === 'code')).size === 1)) for (const m of [M.opus, M.haiku]) { const a = q(t.id), same = t.steps.map(s => ({ ...s, kind: 'write' })), b = q(t.id, { steps: same }); assert.ok(Math.abs(b.total(same.map(() => m.id)).p - curve(minutesOf(t, t.qty), ability(m, 'write'), 'write')) < 1e-9, t.id); assert.ok(a.total(t.steps.map(() => m.id)).p > 0); } });
+test('오래 걸리는 일일수록, 능력이 낮을수록 성공률이 낮다', () => { assert.ok(Math.abs(curve(FIT.half, FIT.skill, 'write') - .5) < 1e-9); assert.ok(curve(10, 6, 'write') > curve(100, 6, 'write') && curve(100, 8, 'code') > curve(100, 6, 'code')); });
+test('더 나은 조합에 넘기면 최종 성공률이 그 조합보다 낮지 않고, 같은 수준에 다시 맡기면 거의 오르지 않는다', () => { for (const p of [.05, .4, .8]) for (const b of [.8, .9, .97]) if (b >= p) { const x = handover(p, b); assert.ok(x >= b && x < 1); } assert.ok(handover(.8, .8) < .85); });
+test('시간을 직접 고르면 그 값으로 계산하고 주소에 남는다', () => { const s = new Search(); s.ask('계약서 검토', []); const auto = s.minutes; s.mins = 480; const b = new Search(); b.fromHash('#' + s.toHash('list'), cat.models); assert.equal(b.minutes, 480); s.setTask('mail'); assert.equal(s.mins, 0); assert.ok(auto < 480); s.steps.push({ ...s.steps[0] }); assert.ok(Math.abs(s.minutes - 20) < 1e-9); });
+test('처음 조건은 조합 제한 없음, 성공률 70% 이상이다', () => { assert.equal(START.mix, 'any'); assert.equal(START.minP, 70); });

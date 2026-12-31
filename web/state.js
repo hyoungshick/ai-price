@@ -1,18 +1,23 @@
 // 무엇을 어떤 조건으로 비교하는지. 주소에 그대로 담겨 새로고침, 뒤로 가기, 링크 보내기가 모두 된다.
 import { KINDS, clean } from './engine.js';
-import { TASKS, taskById, match, amount } from './tasks.js';
+import { TASKS, taskById, match, amount, minutesOf } from './tasks.js';
 export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
 export const MIN_P = [0, 50, 60, 70, 80, 90];
 // 목록을 보는 방법. 첫 값이 기본이다.
 export const LOOKS = { tab: ['api', 'plan'], sort: ['rec', 'low', 'top'], unit: ['run', 'unit', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
 // 모델을 어디까지 섞을지. 제한 없이, 두 서비스까지, 한 서비스 안에서, 하나만, 고른 서비스 모두
 export const MIXES = { any: { max: 0 }, two: { max: 2 }, svc: { max: 1 }, one: { one: true, max: 1 }, every: { max: 0, all: true } };
+// 사람이 하면 걸리는 시간으로 고를 수 있는 값(분)
+export const MINUTES = [5, 15, 30, 60, 120, 240, 480, 960, 2400, 4800];
 // 한 달 횟수를 적지 않으면 하루 한 번으로 본다.
 export const FREQ = 30;
-export const START = { models: null, mix: 'any', minP: 80, maxC: 0 };
+export const START = { models: null, mix: 'any', minP: 70, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
   constructor() { this.text = ''; this.look = { ...LOOK }; this.filter = { ...START }; this.freq = FREQ; this.setTask('general'); }
+  // 사람이 하면 걸리는 시간(분). 단계나 난이도를 고치면 그만큼 늘거나 준다. mins 는 직접 고른 값이다.
+  get auto() { const sum = l => l.reduce((a, s) => a + 2 ** s.d, 0); return minutesOf(this.task, this.qty) * (sum(this.steps) || 1) / sum(this.task.steps); }
+  get minutes() { return this.mins || this.auto; }
   get task() { return taskById[this.tpl]; }
   // 후보 모델. null 은 전체이고, 빈 목록은 하나도 고르지 않은 것이다.
   has(id) { return !this.filter.models || this.filter.models.includes(id); }
@@ -26,12 +31,12 @@ export class Search {
     return steps < 2 ? [] : Object.keys(MIXES).filter(k => can[k] || this.filter.mix === k);
   }
   rules(models) { const { mix, ...f } = this.filter; return { ...f, ...MIXES[mix], svcs: f.models || mix === 'every' ? this.svcs(models) : [] }; }
-  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.own = this.past = this.none = this.unsupported = false; }
+  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.mins = 0; this.own = this.past = this.none = this.unsupported = false; }
   ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; this.unsupported = !!m.unsupported; } }
-  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.own = this.past = true; this.none = this.unsupported = false; }
+  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.mins = 0; this.own = this.past = true; this.none = this.unsupported = false; }
   toHash(page) {
     if (!['list', 'detail'].includes(page)) return page; const f = this.filter, p = new URLSearchParams({ q: this.text, t: this.tpl, n: this.qty });
-    if (this.freq !== FREQ) p.set('f', this.freq); if (f.models?.length) p.set('k', f.models.join('.')); if (f.mix !== START.mix) p.set('mix', f.mix); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
+    if (this.freq !== FREQ) p.set('f', this.freq); if (this.mins) p.set('h', this.mins); if (f.models?.length) p.set('k', f.models.join('.')); if (f.mix !== START.mix) p.set('mix', f.mix); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
     if (page === 'detail' && this.pick) p.set('m', this.pick.join('.'));
     if (this.own) p.set('e', JSON.stringify(this.steps.map(s => [s.key, s.name, KINDS.indexOf(s.kind), s.d, ...s.n, ...s.in, s.out, s.cache, s.live].map(v => (typeof v === 'number' ? +v.toPrecision(12) : v))))); if (this.none) p.set('g', 1); if (this.unsupported) p.set('x', 1); for (const k in LOOKS) if (this.look[k] !== LOOK[k]) p.set(k, this.look[k]);
     return page + '?' + p;
@@ -41,7 +46,7 @@ export class Search {
     const ids = models.map(m => m.id), [name, query = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), page = PAGES.includes(name) ? name : ''; if (!['list', 'detail'].includes(page)) return page;
     const p = new URLSearchParams(query); if (!TPLS.has(p.get('t'))) return this.text ? page : '';
     const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
-    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, FREQ)); this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
+    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, FREQ)); this.mins = n('h', 1, 1e5, 0); this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
     const minP = n('p', 0, 90, START.minP);
     const k = ids.filter(x => (p.get('k') || '').split('.').includes(x)); this.filter = { models: k.length && k.length < ids.length ? k : null, mix: Object.hasOwn(MIXES, p.get('mix')) ? p.get('mix') : START.mix, minP: MIN_P.includes(minP) ? minP : START.minP, maxC: n('c', 0, 1e9, 0) }; if (this.filter.mix === 'every' && this.svcs(models).length < 2) this.filter.mix = START.mix;
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
