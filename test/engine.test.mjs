@@ -73,3 +73,8 @@ test('첫 화면의 예시는 모두 알맞은 작업과 분량으로 이어진�
 
 test('조합 방식마다 정한 만큼만 섞는다', () => { const s = new Search(); s.ask('논문 100편 요약해서 서베이 초안', []); s.filter.models = ['opus', 'sonnet', 'haiku', 'helium', 'dspro']; const run = mix => { s.filter.mix = mix; return new Quote({ models: cat.models, plans, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: s.rules(cat.models) }).list(); }, svc = x => new Set(x.pick.map(id => M[id].svc)).size;
   const one = run('one'); assert.ok(one.length && one.every(x => x.one) && one.some(x => x.badges.includes('rec'))); assert.ok(run('svc').every(x => svc(x) === 1)); assert.ok(run('two').every(x => svc(x) <= 2)); assert.ok(run('every').every(x => svc(x) === 3)); assert.ok(run('any').length); assert.ok(s.mixes(cat.models).includes('every')); });
+
+test('금액 기준은 값이 서로 다를 때만 고르게 한다', () => { const s = new Search(); s.ask('파이썬 코드 오류 고치기', []); s.look.unit = 'unit'; assert.ok(!s.units.includes('unit')); assert.equal(s.unit, 'run'); s.qty = 3; assert.equal(s.unit, 'unit'); assert.ok(s.freq > 1); });
+
+test('구독 사용량은 같은 양을 API 로 썼을 때의 금액이다', () => { const pick = ['opus', 'haiku', 'sol', 'opus'], a = q('survey', { qty: 5, opt: { own: ['cpro'] } }), u = a.planUse(pick), api = q('survey', { qty: 5 }); assert.equal(u.length, 1); assert.equal(u[0].plan.id, 'cpro'); assert.ok(Math.abs(u[0].worth + a.total(pick).c - api.total(pick).c) < 1e-9); assert.ok(u[0].tokens > 0); assert.equal(api.planUse(pick).length, 0); });
+test('단계가 하나면 조합 방식을 고르게 하지 않는다', () => { const s = new Search(); s.ask('영어 메일 답장 쓰기', []); assert.deepEqual(s.mixes(cat.models), []); s.ask('논문 리뷰', []); assert.deepEqual(s.mixes(cat.models), ['one', 'svc', 'two']); });

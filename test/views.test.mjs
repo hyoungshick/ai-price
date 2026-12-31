@@ -11,3 +11,5 @@ test('모든 화면과 탭이 두 언어로 그려진다', () => {
       for (const tab of ['api', 'plan']) for (const own of [[], sub.plans.map(p => p.id)]) { a.mine.own = own; a.search.look = { ...a.search.look, tab }; sane(new ListView(a).html(), [lang, t.id, tab, freq].join()); }
       a.mine.own = []; a.search.pick = a.quote().list()[0].pick; for (const view of ['simple', 'cost', 'token', 'edit', 'json', 'csv']) { a.view = view; sane(new DetailView(a).html(), [lang, t.id, view].join()); } } }
 });
+
+test('간격은 정한 눈금만 쓴다', () => { const ok = new Set([0, 2, 4, 8, 12, 16, 24, 32, 48, 56]), css = ['style.css', 'views.js'].map(f => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8')).join('\n'); for (const [all, v] of css.matchAll(/(?:gap|margin|padding)[\w-]*:([^;}"]+)/g)) for (const [, n] of v.matchAll(/(\d+)px/g)) assert.ok(ok.has(+n), all); });

@@ -57,6 +57,11 @@ export class Quote {
   planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
   option(st, m) { const plan = this.planFor(st, m); return { id: m.id, plan: plan?.id, c: plan ? 0 : this.parts(st, m).cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
+  // 구독으로 하는 단계가 구독마다 얼마나 쓰는지. worth 는 같은 양을 API 로 썼을 때의 금액이다.
+  planUse(pick) {
+    const by = new Map(); this.steps.forEach((st, i) => { const m = this.byId[pick[i]], plan = this.planFor(st, m); if (!plan) return; const p = this.parts(st, m), u = by.get(plan) || { plan, tokens: 0, worth: 0 }; u.tokens += p.tokens; u.worth += p.cost; by.set(plan, u); });
+    return [...by.values()];
+  }
   total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, p: a.p * o.p }; }, { c: 0, p: 1 }); }
   // 비용과 완수율에서 서로 밀리지 않는 조합만 남긴다. max 는 함께 쓸 서비스 수의 한도(0 은 제한 없음)이고,
   // all 이면 고른 서비스를 모두 한 번 이상 쓴다.
