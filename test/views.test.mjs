@@ -3,7 +3,7 @@ import { Quote, table } from '../web/engine.js'; import { TASKS } from '../web/t
 import { HomeView, ListView, DetailView, PriceView, GuideView, HistoryView } from '../web/views.js';
 const read = f => JSON.parse(readFileSync(new URL('../web/' + f, import.meta.url))), cat = read('catalog.json'), sub = read('plans.json');
 const fake = lang => { const a = { cat, plans: sub.plans, planDate: sub.checked, byId: table(cat.models), mine: { lang, own: [], cache: true, batch: false }, locale: new Locale(lang, cat.rate), search: new Search(), records: { mine: [], shared: null, url: '' }, view: 'simple', outcome: '', message: '', open: '', items: [] };
-  a.quote = (own = a.mine.own, s = a.search) => new Quote({ models: cat.models, plans: a.plans, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, own, cache: a.mine.cache, batch: a.mine.batch } }); a.sample = () => { const s = new Search(); s.setTask?.('survey'); return s; }; return a; };
+  a.quote = (own = a.mine.own, s = a.search) => new Quote({ models: cat.models, plans: a.plans, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, svcs: s.svcs(cat.models), own, cache: a.mine.cache, batch: a.mine.batch } }); a.sample = () => { const s = new Search(); s.setTask?.('survey'); return s; }; return a; };
 const sane = (html, where) => { assert.ok(html.length > 50, where); assert.doesNotMatch(html, /undefined|NaN|\[object|Infinity/, where); };
 test('모든 화면과 탭이 두 언어로 그려진다', () => {
   for (const lang of ['ko', 'en']) { const a = fake(lang); for (const V of [HomeView, PriceView, GuideView, HistoryView]) sane(new V(a).html(), lang + V.name);

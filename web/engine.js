@@ -19,12 +19,12 @@ const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 export const table = list => Object.assign(Object.create(null), Object.fromEntries(list.map(x => [x.id, x])));
 
 export class Quote {
-  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {svcs, all, max, own, batch, cache}
+  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {models, svcs, all, max, own, batch, cache}
   constructor({ models, plans, log = [], shared, tpl, steps, qty, opt = {} }) {
     Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty });
-    this.opt = { svcs: [], all: false, own: [], batch: false, cache: true, max: 2, ...opt };
+    this.opt = { models: [], svcs: [], all: false, own: [], batch: false, cache: true, max: 2, ...opt };
     this.models = models; this.byId = table(models);
-    this.allowed = models.filter(m => !this.opt.svcs.length || this.opt.svcs.includes(m.svc));
+    this.allowed = models.filter(m => (!this.opt.models.length || this.opt.models.includes(m.id)) && (!this.opt.svcs.length || this.opt.svcs.includes(m.svc)));
     this.calib = this.#calib();
   }
   // 실제 비용 기록이 쌓이면 견적을 그쪽으로 옮기고 범위를 좁힌다.

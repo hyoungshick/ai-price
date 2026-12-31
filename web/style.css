@@ -5,20 +5,24 @@
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo",Roboto,"Segoe UI","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 button,input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:6px 12px;max-width:100%}
-button{cursor:pointer}button:hover{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
+button{cursor:pointer;white-space:nowrap}button:hover{background:var(--soft)}button:disabled{opacity:.5;cursor:default}
 button.main{background:var(--blue);color:var(--onblue);border-color:var(--blue);border-radius:20px;padding-inline:20px;font-weight:500}button.main:hover{filter:brightness(1.07)}
 button.link{border:0;background:none;color:var(--blue);padding:4px 0;min-height:32px}button.link:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}main:focus{outline:0}
 h1{font-size:22px;font-weight:500;line-height:1.35;margin:0}h2{font-size:18px;font-weight:500;margin:36px 0 8px}
 .sub{color:var(--sub);font-size:14px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-main{flex:1;width:100%;max-width:920px;margin:auto;padding:20px 20px 56px}main.home{display:grid;align-content:center;justify-items:center;padding-bottom:16vh}
+main{flex:1;width:100%;max-width:920px;margin:auto;padding:20px 20px 56px}main.home{display:grid;align-content:center;justify-items:center;padding-bottom:6vh}
 #top{padding:10px 20px}.bar{max-width:880px;margin:auto;display:flex;align-items:center;gap:20px}.bar nav{margin-left:auto;display:flex;gap:4px 18px;align-items:center;font-size:14px;white-space:nowrap}.bar nav a{color:var(--ink);padding-block:8px}.bar nav button{border:0;background:none;padding:8px 0;font-size:14px}
 .logo{font-size:19px;font-weight:500;color:var(--ink);white-space:nowrap}.logo:hover{text-decoration:none}
 .find{display:flex;flex:1;max-width:560px;border:1px solid var(--line);border-radius:24px;padding:3px;background:var(--bg)}.find:hover,.find:focus-within{box-shadow:var(--shadow);border-color:transparent}
-.find input{flex:1;border:0;min-height:40px;padding-inline:18px;font-size:16px;background:none;outline:0;border-radius:24px}.find button{white-space:nowrap}
+.find input{flex:1;border:0;min-height:40px;padding-inline:18px;font-size:16px;background:none;outline:0;border-radius:24px}
 .home .logo{font-size:44px;letter-spacing:-.02em;line-height:1.2}.home .find{width:min(620px,100%);max-width:none;flex:none;margin:26px 0 20px}.home .find input{min-height:46px}
 .home>p{margin:8px 0 0;text-align:center}.ex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:640px}.ex button{border:0;background:var(--soft);font-size:14px;min-height:38px;border-radius:19px;padding-inline:16px}.ex button:hover{background:var(--tint)}
+/* 후보 모델 */
+.pick{width:min(860px,100%);margin-top:44px}.pick .row{min-height:32px}.pick h2{margin:0;font-size:16px}.pick .sub{margin:0 0 12px}.models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 28px}.models>div{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:start}.models span{display:flex;flex-wrap:wrap;gap:6px}
+.models button{border-radius:16px;min-height:32px;padding:3px 12px;font-size:14px}.models button:hover{background:var(--soft)}.models .svc{border-color:transparent;background:none;color:var(--sub);text-align:left;padding-left:0}.models .svc:hover{background:none;color:var(--blue)}.models [data-m][aria-pressed=true]{border-color:transparent;background:var(--tint);color:var(--blue);font-weight:500}.models .svc[aria-pressed=true]{color:var(--blue);font-weight:500}
+#d-model .pop{max-width:min(420px,calc(100vw - 32px))}.pop .models{grid-template-columns:minmax(0,1fr)}
 #cond input{width:92px;border-radius:8px}#cond{margin:14px 0 10px}
 .tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{flex:none;border:0;border-radius:0;background:none;border-bottom:3px solid transparent;color:var(--sub);padding:8px 0}.tabs [aria-pressed=true]{color:var(--blue);border-color:var(--blue);font-weight:500}
 .pills{display:flex;flex-wrap:wrap;gap:8px;padding-block:14px 8px}.pills details{position:relative}.pills summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:18px;padding:5px 14px;font-size:14px;min-height:34px;user-select:none}.pills summary::-webkit-details-marker{display:none}.pills summary::after{content:"";display:inline-block;width:6px;height:6px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 1px 3px 9px}.pills summary:hover{background:var(--soft)}.pills summary.set{background:var(--tint);border-color:transparent;color:var(--blue)}
@@ -38,8 +42,7 @@ label.ck{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer
  #top{padding:8px 16px}.bar{flex-wrap:wrap;gap:2px 14px}.bar .find{order:3;flex-basis:100%;max-width:none;margin-top:4px}.bar nav{gap:14px;font-size:13px}.bar nav button{font-size:13px}.logo{font-size:17px}main{padding:16px 16px 48px}
  .home .logo{font-size:34px}.find button.main{padding-inline:14px}
  .item{padding-inline:0;gap:2px 14px}.item .steps{grid-column:1/-1}.price b{font-size:18px}#detail{grid-template-columns:minmax(0,1fr);gap:20px}.box{grid-row:1}
- input,select,.find input{font-size:16px}label.ck{min-height:42px}
+ input,select,.find input{font-size:16px}.pick{margin-top:32px}.models{grid-template-columns:minmax(0,1fr)}.models button{min-height:38px}label.ck{min-height:42px}
  .stack,.stack tbody,.stack tfoot,.stack tr{display:block}.stack thead{display:none}.stack tr{padding-block:12px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;align-items:center;gap:16px;border:0;padding:4px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--sub);font-size:14px;flex:none}.stack td:empty{display:none}#steps input.nm,#steps select[data-e=model]{width:auto;flex:1;max-width:240px;min-width:0}
 }
 
-button{white-space:nowrap}

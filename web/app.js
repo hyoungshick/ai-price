@@ -5,7 +5,7 @@ import { TEXT } from './i18n.js';
 import { Locale, LANGS, readNumber } from './locale.js';
 import { Disk, Records } from './store.js';
 import { Search, START, MIN_P, LOOK } from './state.js';
-import { Frame, HomeView, ListView, DetailView, PriceView, GuideView, HistoryView, SERVICES } from './views.js';
+import { Frame, HomeView, ListView, DetailView, PriceView, GuideView, HistoryView } from './views.js';
 
 const $ = id => document.getElementById(id), TPLS = new Set(TASKS.map(t => t.id)), browserLang = /^ko/i.test(navigator.language) ? 'ko' : 'en';
 const storage = () => { try { return window.localStorage; } catch { return null; } };
@@ -14,21 +14,21 @@ class App {
   constructor(catalog, plans, disk, stale) {
     this.cat = catalog; this.plans = plans.plans.filter(p => p.models.every(id => catalog.models.some(m => m.id === id))); this.planDate = plans.checked; this.byId = table(catalog.models); this.ids = Object.keys(this.byId); this.disk = disk; this.stale = stale;
     const asked = new URLSearchParams(location.search).get('lang'); this.readMine(); if (LANGS.includes(asked)) this.mine.lang = asked;
-    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.search = new Search();
+    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.search = new Search(); this.search.filter.models = this.mine.models;
     Object.assign(this, { page: '', typed: null, pressed: false, waiting: false, view: 'simple', outcome: '', message: '', open: '', items: [], scroll: 0 });
     this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
     this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
   }
-  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, own, cache: this.mine.cache, batch: this.mine.batch } }); }
+  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, svcs: s.svcs(this.cat.models), own, cache: this.mine.cache, batch: this.mine.batch } }); }
   // 내 설정. 바꾼 것만 그때 저장한다. 그리면서 저장하면 두 탭이 서로 덮어쓴다.
-  readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], cache: me.cache !== false, batch: !!me.batch }; }
+  readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: Array.isArray(me.models) ? this.ids.filter(x => me.models.includes(x)) : [], cache: me.cache !== false, batch: !!me.batch }; }
   setMine(change) { Object.assign(this.mine, change); this.disk.set('me', { ...this.disk.get('me'), ...change }); }
   sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][0], []); return s; }
   // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
   go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
   sync() { if (['list', 'detail'].includes(this.page)) try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
   route() {
-    const before = this.page; this.page = this.search.fromHash(location.hash, Object.keys(SERVICES), this.ids); this.open = this.message = this.outcome = '';
+    const before = this.page; this.page = this.search.fromHash(location.hash, this.cat.models); if (!this.page) this.search.filter.models = this.mine.models; this.open = this.message = this.outcome = '';
     if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
   }
   // 고른 모델이 없거나 사라졌으면 추천 조합으로 채운다.
@@ -50,7 +50,7 @@ class App {
   settle() { if (this.waiting && !this.pressed) { this.waiting = false; this.draw(); } }
   bind() {
     addEventListener('hashchange', () => this.route()); addEventListener('storage', e => { // 다른 탭이 바꾼 것을 받는다. 입력 중이면 그 칸을 떠날 때 반영한다.
-      if (e.key === 'aiprice.log') this.records.refresh(); else if (e.key === 'aiprice.me') { this.readMine(); this.locale = new Locale(this.mine.lang, this.cat.rate); } else return;
+      if (e.key === 'aiprice.log') this.records.refresh(); else if (e.key === 'aiprice.me') { this.readMine(); if (!this.page) this.search.filter.models = this.mine.models; this.locale = new Locale(this.mine.lang, this.cat.rate); } else return;
       const el = document.activeElement; if (el?.matches?.('#main input, #main select')) el.addEventListener('blur', () => setTimeout(() => this.draw()), { once: true }); else this.draw();
     });
     document.addEventListener('submit', e => { e.preventDefault(); const text = e.target.q?.value.trim(); if (text) this.ask(text); });
@@ -63,12 +63,14 @@ class App {
   change(el) {
     const d = el.dataset, s = this.search, f = s.filter, flip = (l, v) => (el.checked ? [...new Set([...l, v])] : l.filter(x => x !== v)), n = (min, max) => this.number(el, min, max); this.message = '';
     if (el.id === 'file') return this.import(el.files[0]);
-    if ('all' in d) f.svcs = []; else if (d.svc) f.svcs = flip(f.svcs, d.svc); else if ('must' in d) f.all = el.checked; else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
+    if ('must' in d) f.all = el.checked; else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
     else if (el.name === 'max') f.max = +el.value; else if (el.name === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
     else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') s.look[el.id] = el.value;
     else if (d.e) this.step(+el.closest('tr').dataset.i, d.e, el, n); else return;
-    if (f.svcs.length < 2) f.all = false; this.later();
+    this.later();
   }
+  // 후보 모델은 다음에 와도 그대로 둔다. 모두 고른 것은 고르지 않은 것과 같다.
+  setModels(list) { const f = this.search.filter; f.models = list.length === this.ids.length ? [] : this.ids.filter(x => list.includes(x)); if (this.search.svcs(this.cat.models).length < 2) f.all = false; this.setMine({ models: f.models }); this.draw(); }
   step(i, what, el, n) {
     const s = this.search, st = s.steps[i]; if (what === 'model') { s.pick[i] = el.value; return; } s.own = true;
     if (what === 'name') st.name = el.value.trim().slice(0, 60); else if (what === 'kind') st.kind = el.value; else if (what === 'd') st.d = +el.value; else { const v = n(1); if (v == null) return; if (what === 'out') st.out = v; else { const old = at(st[what], s.qty); st[what] = old > 0 ? st[what].map(x => x * v / old) : [v, 0]; } }
@@ -78,14 +80,19 @@ class App {
     // 화면 안의 이동은 직접 처리한다. 다른 화면에 끼워 넣어도 새 창이 열리지 않는다.
     const to = b.getAttribute('href'); if (to?.startsWith('#') && b.id !== 'back') { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (location.hash.replace(/^#/, '') === to.slice(1)) this.route(); else location.hash = to; return; }
     if ('ex' in d) this.ask(b.textContent); else if (d.tab) { s.look.tab = d.tab; this.draw(); } else if (d.view) { this.view = d.view; this.draw(); }
+    else if (d.m) { const now = s.filter.models; this.setModels(now.includes(d.m) ? now.filter(x => x !== d.m) : [...now, d.m]); }
+    else if (d.svc) { const now = s.filter.models, of = this.cat.models.filter(m => m.svc === d.svc).map(m => m.id), on = of.every(x => now.includes(x)); this.setModels(on ? now.filter(x => !of.includes(x)) : [...now, ...of]); }
+    else if ('every' in d) this.setModels([]);
     else if (d.item) { this.scroll = scrollY; s.pick = [...this.items[+d.item].pick]; this.go('detail'); }
     else if (d.del) { s.steps.splice(+d.del, 1); s.pick.splice(+d.del, 1); s.own = true; this.draw(); $('name' + Math.min(+d.del, s.steps.length - 1))?.focus(); }
     else if (d.oc) { this.outcome = d.oc; this.message = ''; this.draw(); }
     else if ('use' in d || 'rm' in d) await this.record(b);
-    else await this[{ lang: 'swap', reset: 'reset', reset2: 'reset', back: 'toList', add: 'addStep', save: 'save', share: 'share', copy: 'copy', csv: 'csv', json: 'json', export: 'export', import: 'pickFile' }[b.id]]?.(b, e);
+    else await this[{ lang: 'swap', reset: 'reset', loosen: 'loosen', back: 'toList', add: 'addStep', save: 'save', share: 'share', copy: 'copy', csv: 'csv', json: 'json', export: 'export', import: 'pickFile' }[b.id]]?.(b, e);
   }
   swap() { const old = this.locale.i; this.setMine({ lang: LANGS[1 - old] }); this.locale = new Locale(this.mine.lang, this.cat.rate); const n = EXAMPLES[old].indexOf(this.search.text); if (n >= 0) this.search.text = EXAMPLES[1 - old][n]; this.message = ''; if (!this.page) this.typed = $('q').value; this.draw(); this.typed = null; }
-  reset() { this.search.filter = { ...START, svcs: [] }; this.setMine({ own: [], cache: true, batch: false }); this.open = ''; this.draw(); $('d-svc-s')?.focus(); }
+  reset() { this.search.filter = { ...START, models: this.search.filter.models }; this.setMine({ own: [], cache: true, batch: false }); this.open = ''; this.draw(); $('d-model-s')?.focus(); }
+  // 결과가 없을 때 후보 모델만 남기고 걸러 내는 조건을 모두 푼다.
+  loosen() { Object.assign(this.search.filter, { all: false, minP: 0, maxC: 0 }); this.draw(); }
   toList(_, e) { e.preventDefault(); this.go('list'); }
   addStep() { const s = this.search; s.steps.push({ key: -1, name: '', kind: 'write', d: 5, n: [1, 0], in: [3000, 0], out: 1000, cache: 0, live: 0 }); s.pick.push(s.pick.at(-1) || this.ids[0]); s.own = true; this.draw(); $('name' + (s.steps.length - 1))?.select(); }
   async clip(b, key, text) { let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; } b.textContent = this.locale.t(ok ? 'copied' : 'copyFail'); setTimeout(() => { if (b.isConnected) b.textContent = this.locale.t(key); }, 1800); }

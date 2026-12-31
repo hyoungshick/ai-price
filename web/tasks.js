@@ -15,10 +15,10 @@ export const TASKS = [
   T('slides', '발표자료 작성', 'Slide deck', 'slide', 15, [s('구성 잡기', 'Outline', 'analyze', 6, [1, 0], [15e3, 0], 2000), s('슬라이드 작성', 'Write slides', 'write', 5, [0, 1], [4000, 0], 900), s('검토', 'Review', 'review', 5.5, [1, 0], [2000, 900], 1500)]),
   T('report', '보고서와 제안서', 'Report or proposal', 'page', 10, [s('자료 정리', 'Gather material', 'extract', 3.5, [5, 0], [15e3, 0], 1500), s('목차와 논리 구성', 'Structure the argument', 'analyze', 6.5, [1, 0], [1e4, 0], 2000), s('본문 작성', 'Write', 'write', 5.5, [0, 1], [1e4, 0], 1200), s('검토', 'Review', 'review', 6, [1, 0], [3000, 1200], 2000)]),
   T('essay', '자기소개서와 글쓰기', 'Essay or resume', 'page', 2, [s('구상', 'Plan', 'analyze', 5, [1, 0], [3000, 0], 800), s('글쓰기', 'Write', 'write', 5, [0, 1], [3000, 0], 1200), s('다듬기', 'Polish', 'review', 5, [1, 0], [1000, 1000], 1200)]),
-  T('mail', '이메일 답장', 'Email replies', 'mail', 30, [s('분류', 'Sort', 'classify', 1.5, [0, 1], [800, 0], 30), s('답장 초안', 'Draft reply', 'write', 3.5, [0, 1], [1500, 0], 350)]),
+  T('mail', '이메일 답장', 'Email replies', 'mail', 5, [s('분류', 'Sort', 'classify', 1.5, [0, 1], [800, 0], 30), s('답장 초안', 'Draft reply', 'write', 3.5, [0, 1], [1500, 0], 350)]),
   T('web', '웹사이트 제작', 'Website', 'screen', 5, [s('구성과 디자인', 'Plan and design', 'analyze', 6.5, [1, 0], [5000, 0], 4000), s('화면 구현', 'Build pages', 'code', 5.5, [0, 8], [3e4, 0], 2500, .8, 1), s('확인과 수정', 'Test and fix', 'code', 5.5, [0, 4], [35e3, 0], 1200, .8, 1)]),
   T('app', '앱과 웹 서비스 개발', 'App development', 'feat', 5, [s('설계', 'Design', 'analyze', 7, [3, 0], [2e4, 0], 5000), s('구현', 'Implement', 'code', 6.5, [0, 30], [6e4, 0], 1500, .85, 1), s('시험 작성과 실행', 'Write and run tests', 'code', 5, [0, 10], [5e4, 0], 1000, .85, 1), s('코드 검토', 'Review code', 'review', 7, [0, 1], [4e4, 0], 3000)]),
-  T('bug', '버그 수정', 'Bug fixing', 'item', 5, [s('원인 찾기', 'Find the cause', 'code', 6.5, [0, 10], [4e4, 0], 800, .85, 1), s('수정', 'Fix', 'code', 5.5, [0, 6], [45e3, 0], 1000, .85, 1), s('회귀 확인', 'Regression test', 'code', 4, [0, 3], [4e4, 0], 600, .85, 1)]),
+  T('bug', '버그 수정', 'Bug fixing', 'item', 1, [s('원인 찾기', 'Find the cause', 'code', 6.5, [0, 10], [4e4, 0], 800, .85, 1), s('수정', 'Fix', 'code', 5.5, [0, 6], [45e3, 0], 1000, .85, 1), s('회귀 확인', 'Regression test', 'code', 4, [0, 3], [4e4, 0], 600, .85, 1)]),
   T('review', '코드 리뷰', 'Code review', 'item', 10, [s('변경 요약', 'Summarize changes', 'extract', 3, [0, 1], [8000, 0], 500), s('문제 찾기', 'Find problems', 'review', 6.5, [0, 1], [25e3, 0], 1500)]),
   T('sec', '코드 취약점 점검', 'Code security audit', 'file', 100, [s('의심 파일 선별', 'Pick suspicious files', 'classify', 4, [0, 1], [5000, 0], 200), s('정밀 분석', 'Analyze in depth', 'review', 7.5, [0, .2], [2e4, 0], 2500), s('보고서 작성', 'Write report', 'write', 5, [1, 0], [3000, 300], 3000)]),
   T('data', '데이터 분석', 'Data analysis', 'set', 1, [s('자료 이해와 계획', 'Understand and plan', 'analyze', 6, [0, 1], [15e3, 0], 2000), s('분석 코드 작성과 실행', 'Write and run code', 'code', 5.5, [0, 12], [25e3, 0], 1200, .8, 1), s('해석', 'Interpret', 'write', 6, [0, 1], [15e3, 0], 2000)]),
@@ -33,7 +33,8 @@ export const TASKS = [
   T('law', '계약서 검토', 'Contract review', 'item', 3, [s('조항 정리', 'List clauses', 'extract', 3.5, [0, 1], [15e3, 0], 2000), s('위험 조항 검토', 'Review risks', 'review', 7.5, [0, 1], [18e3, 0], 3000)]),
   T('general', '일반 작업', 'General task', 'item', 1, [s('계획', 'Plan', 'analyze', 5.5, [1, 0], [3000, 0], 800), s('실행', 'Do', 'write', 5, [0, 3], [5000, 0], 1500), s('검토', 'Review', 'review', 5.5, [0, 1], [6000, 0], 800)])
 ];
-export const EXAMPLES = [['논문 100편 요약해서 서베이 초안', '웹서비스 기능 5개 개발', '문서 20쪽 번역', '댓글 1만 건 분류', '시험문제 20문항 출제'], ['Survey draft from 100 papers', 'Build a web app with 5 features', 'Translate 20 pages', 'Classify 10k comments', 'Write 20 exam questions']];
+// 많은 사람이 자주 맡기는 일. 두 언어의 순서를 맞춘다.
+export const EXAMPLES = [['영어 메일 답장 5통', '1시간 회의 녹취록 정리', '논문 10편 요약', '발표자료 15장 만들기', '엑셀 매출 데이터 분석', '파이썬 오류 고치기'], ['Reply to 5 emails', 'Minutes for a 1-hour meeting', 'Summarize 10 papers', 'Make a 15-slide deck', 'Analyze sales data in Excel', 'Fix a Python error']];
 export const taskById = Object.assign(Object.create(null), Object.fromEntries(TASKS.map(t => [t.id, t])));
 const squash = t => String(t).toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
 const grams = t => { t = squash(t).replace(/\d/g, ''); const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };

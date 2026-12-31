@@ -42,4 +42,6 @@ npm test
 npm run dev
 ```
 
+코드는 [MIT 라이선스](LICENSE)입니다. 자료는 위 표에 적은 각 출처의 조건을 따릅니다.
+
 Hersoft의 개인 개발 프로그램이며 소개하는 AI 회사와 관계가 없습니다.
