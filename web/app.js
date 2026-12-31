@@ -19,7 +19,7 @@ class App {
     this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
     this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
   }
-  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, minutes: s.minutes, opt: { ...s.rules(this.cat.models), own, cache: this.mine.cache, batch: this.mine.batch } }); }
+  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, minutes: s.minutes, each: s.task.each, edits: s.edits, opt: { ...s.rules(this.cat.models), own, cache: this.mine.cache, batch: this.mine.batch } }); }
   // 내 설정. 바꾼 것만 그때 저장한다. 그리면서 저장하면 두 탭이 서로 덮어쓴다.
   known(list) { const l = Array.isArray(list) ? this.ids.filter(x => list.includes(x)) : []; return l.length && l.length < this.ids.length ? l : null; }
   readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: this.known(me.models), cache: me.cache !== false, batch: !!me.batch }; }
@@ -27,16 +27,18 @@ class App {
   sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][3], []); return s; }
   // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
   go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
-  sync() { if (!['list', 'detail'].includes(this.page)) return; this.visits.update(this.search.text, this.visited()); try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
+  // 주소가 이미 바뀌었는데 route 가 아직 불리지 않았으면(at 과 다르면) 새 주소를 덮어쓰지 않는다.
+  sync() { if (!['list', 'detail'].includes(this.page) || location.hash !== this.at) return; this.visits.update(this.search.text, this.visited()); try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); this.at = location.hash; } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
   // 지금 보고 있는 비교. 목록에서는 추천 조합을, 상세에서는 고른 조합을 적는다.
   visited() {
     const s = this.search, detail = this.page === 'detail', pick = s.unsupported ? null : detail ? s.pick : (this.items.find(x => x.badges.includes('rec')) || this.items[0])?.pick;
     return { hash: s.toHash(this.page), ...(pick?.length === s.steps.length ? { pick: [...pick], est: this.cost(pick) } : !detail && s.look.tab === 'plan' ? {} : { pick: [], est: 0 }) };
   }
   // 이 조합의 API 비용
-  cost(pick) { const q = this.quote([]); return this.search.steps.reduce((a, x, i) => a + q.parts(x, this.byId[pick[i]], true).cost, 0); }
+  // 구독과 실제 비용 기록을 빼고 셈한, 완성까지 드는 비용. 나중에 적은 실제 비용과 견주는 데 쓴다.
+  cost(pick) { const q = this.quote([]), best = q.closer(), x = { ...q.total(pick), pick }; return (best ? q.finish(x, best) : x).c / q.calib.k; }
   route() {
-    const before = this.page; this.page = this.search.fromHash(location.hash, this.cat.models); if (!this.page) this.search.filter.models = this.mine.models; this.message = this.outcome = '';
+    this.at = location.hash; const before = this.page; this.page = this.search.fromHash(location.hash, this.cat.models); if (!this.page) this.search.filter.models = this.mine.models; this.message = this.outcome = '';
     if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
   }
   // 고른 모델이 없거나 사라졌으면 추천 조합으로 채운다.
@@ -69,7 +71,7 @@ class App {
     if (el.id === 'file') return this.import(el.files[0]);
     if (d.m || d.svc || 'every' in d) this.setModels(d, el.checked); else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
     else if (el.id === 'mix') f.mix = el.value; else if (el.id === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : START.minP; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
-    else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'mins') s.mins = +el.value; else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') s.look[el.id] = el.value;
+    else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'mins') s.mins = +el.value; else if (el.id === 'edits') s.turns = +el.value; else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') s.look[el.id] = el.value;
     else if (d.e) this.step(+el.closest('tr').dataset.i, d.e, el, n); else return;
     this.later();
   }

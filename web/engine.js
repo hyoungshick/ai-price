@@ -14,14 +14,14 @@ const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);
 export const FIT = {
   slope: .574, // 사람이 걸리는 시간이 두 배가 될 때 성공 로짓이 줄어드는 양 (METR 실행 기록)
   half: 485, skill: 4.4, // 능력 4.4 인 모델은 사람이 485분 걸리는 일을 반쯤 해낸다. 종합 점수(ECI)가 그 무렵과 같은 Claude Opus 4.6 의 METR 실측값이다.
-  gain: { code: .22, work: .13 }, // 능력 1점이 올려 주는 로짓. 지금 모델들의 Vals Index 점수에 맞춘 기울기다.
-  same: .243, reach: 2.433 // 실패한 일을 더 나은 모델에게 넘겼을 때의 성공률 (METR 실행 기록)
+  gain: { code: .22, work: .13 } // 능력 1점이 올려 주는 로짓. 지금 모델들의 Vals Index 점수에 맞춘 기울기다.
 };
-const TOP = .99, logit = p => Math.log(p / (1 - p));
+const TOP = .99;
+// 결과를 보고 고쳐 달라고 한 번 할 때 드는 양. 일 하나를 처음 할 때에 견준 몫이다. 실제 코딩 대화에서 지시 하나에 도구를 쓰는 횟수의
+// 가운데 값 6번(arXiv 2612.09314)을, 여기서 기능 하나를 만들 때로 잡은 호출 약 40번으로 나누었다.
+export const EDIT = .15;
 // 사람이 minutes 분 걸리는 일을 능력 cap 인 모델이 해낼 비율
 export const curve = (minutes, cap, kind) => Math.min(TOP, 1 / (1 + Math.exp(-(FIT.slope * Math.log2(FIT.half / minutes) + (cap - FIT.skill) * (kind === 'code' ? FIT.gain.code : FIT.gain.work)))));
-// 성공률 p 인 조합이 실패한 일을 성공률 best 인 조합에게 다시 맡겼을 때의 최종 성공률. best 만 쓴 것보다 낮아지지는 않는다.
-export const handover = (p, best) => Math.max(best, p + (1 - p) * best * (1 - (1 - FIT.same) * Math.exp(-Math.max(0, logit(best) - logit(Math.max(1e-6, p))) / FIT.reach)));
 const load = st => 2 ** st.d;
 const DONE = { done: 1, part: .5, fail: 0 };
 // 구독에 든 모델은 추가 비용이 0원이지만 사용 한도를 쓴다. 순서를 정할 때만 API 비용의 백만분의 1을 매겨,
@@ -37,9 +37,9 @@ const least = (list, f) => list.reduce((a, b) => (f(b) < f(a) ? b : a));
 export const table = list => Object.assign(Object.create(null), Object.fromEntries(list.map(x => [x.id, x])));
 
 export class Quote {
-  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, opt: {models, svcs, all, one, max, own, batch, cache}
-  constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, opt = {} }) {
-    Object.assign(this, { plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes }); this.load = steps.reduce((a, s) => a + load(s), 0) || 1;
+  // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, each: 하나씩 따로 맡기는 일인지, edits: 하나마다 고쳐 달라고 할 횟수, opt: {models, svcs, all, one, max, own, batch, cache}
+  constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, each = false, edits = 0, opt = {} }) {
+    Object.assign(this, { each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes }); this.load = steps.reduce((a, s) => a + load(s), 0) || 1;
     this.opt = { models: null, svcs: [], all: false, one: false, own: [], batch: false, cache: true, max: 2, ...opt };
     this.models = models; this.byId = table(models);
     this.allowed = models.filter(m => (!this.opt.models || this.opt.models.includes(m.id)) && (!this.opt.svcs.length || this.opt.svcs.includes(m.svc)));
@@ -72,14 +72,14 @@ export class Quote {
   }
   // 이 단계와 모델의 추정에 쓰인 실제 기록 수
   evidence(st, m) { const hit = (kind, model) => kind === st.kind && model === m.id; return this.log.reduce((a, x) => a + (x.steps.some(s => hit(s.kind, s.model)) ? 1 : 0), 0) + this.shared.cells.reduce((a, c) => a + (hit(c[1], c[3]) ? c[5] : 0), 0); }
-  // 구독 화면에서 손으로 할 만한 횟수인지. 한 번에 30회(코딩 도구는 500회), 한 달에 그 30배까지로 본다.
-  chatable(st, times = 1) { const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return n <= top && n * times <= top * 30; }
+  // 구독 화면에서 손으로 할 만한 횟수인지. 한 번에 30회(코딩 도구는 500회), 한 달에 그 30배까지로 본다. 따로 맡기는 코딩은 하나를 한 번으로 센다.
+  chatable(st, times = 1) { const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return (this.each && st.kind === 'code' ? n / this.qty : n) <= top && n * times <= top * 30; }
   planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
   option(st, m) { const plan = this.planFor(st, m), cost = this.parts(st, m).cost; return { id: m.id, plan: plan?.id, c: plan ? 0 : cost, u: plan ? cost * SHADE : cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
-  // 구독으로 하는 단계가 구독마다 얼마나 쓰는지. worth 는 같은 양을 API 로 썼을 때의 금액이다.
-  planUse(pick) {
-    const by = new Map(); this.steps.forEach((st, i) => { const m = this.byId[pick[i]], plan = this.planFor(st, m); if (!plan) return; const p = this.parts(st, m), u = by.get(plan) || { plan, tokens: 0, worth: 0 }; u.tokens += p.tokens; u.worth += p.cost; by.set(plan, u); });
+  // 구독으로 하는 단계가 구독마다 얼마나 쓰는지. worth 는 같은 양을 API 로 썼을 때의 금액이다. work: [[조합, 몇 번], ...]
+  planUse(work) {
+    const by = new Map(); for (const [pick, k] of work) this.steps.forEach((st, i) => { const m = this.byId[pick[i]], plan = this.planFor(st, m); if (!plan) return; const p = this.parts(st, m), u = by.get(plan) || { plan, tokens: 0, worth: 0 }; u.tokens += p.tokens * k; u.worth += p.cost * k; by.set(plan, u); });
     return [...by.values()];
   }
   total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, u: a.u + o.u, p: a.p * o.p }; }, { c: 0, u: 0, p: 1 }); }
@@ -104,28 +104,33 @@ export class Quote {
   }
   // 화면에 보이는 %로 견주어 성공률이 가장 높은 것 가운데 가장 싼 조합
   best(F = this.frontier()) { const peak = pct(F[F.length - 1]); return least(F.filter(f => pct(f) === peak), f => f.u); }
-  // x 로 먼저 하고, 실패한 만큼만 best 로 다시 할 때의 평균 비용과 최종 성공률. x 가 best 면 한 번만 한다.
-  redo(x, best) { const again = x.pick.join() !== best.pick.join(), k = again ? 1 - x.p : 0; return { again, c: x.c + k * best.c, u: x.u + k * best.u, p: again ? handover(x.p, best.p) : x.p, best }; }
+  // 완성까지 드는 비용. x 로 처음 하고(first), 실패한 만큼은 잘못을 짚어 주며 될 때까지 best 로 다시 하고(redo), 된 것을 원하는 대로 고친다(edit).
+  // 사람이 짚어 주므로 다시 할 때마다 best 의 성공률만큼 된다고 본다. k 는 best 로 다시 하는 평균 횟수, m 은 고치는 양까지 넣은 배수다.
+  finish(x, best) { const k = (1 - x.p) / best.p, m = 1 + EDIT * this.edits, redo = k * best.c; return { c: (x.c + redo) * m, u: (x.u + k * best.u) * m, first: x.c, redo, edit: (x.c + redo) * (m - 1), best, work: [[x.pick, m], [best.pick, k * m]] }; }
+  // 실패한 것을 넘겨받을 조합. 비용 상한이 있으면 그 안에서 끝낼 수 있는 것 가운데 고른다.
+  closer(maxC = Infinity, F = this.frontier()) { F = F.filter(f => f.p > 0 && this.finish(f, f).c <= maxC); return F.length ? this.best(F) : null; }
   list({ minP = 0, maxC = Infinity } = {}) {
-    const all = this.frontier().filter(f => f.c <= maxC), ok = f => pct(f) >= Math.round(minP * 100), F = all.filter(ok); const items = [], seen = new Map();
+    const front = this.frontier(), best = this.closer(maxC, front), ok = f => pct(f) >= Math.round(minP * 100); if (!best || !ok(best)) return [];
+    const all = front.map(f => ({ ...f, done: this.finish(f, best) })).filter(f => f.done.c <= maxC * (1 + 1e-9)), F = all.filter(ok); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
-      // 추천: 먼저 써 보고 실패하면 품질 우선으로 넘길 때 평균 비용이 가장 낮은 조합. 최종 성공률은 품질 우선보다 낮아지지 않는다.
-      // 추천은 다시 맡긴 뒤의 최종 성공률이 조건을 넘으면 되므로, 첫 시도는 반만 넘으면 된다.
-      const best = this.best(F), rec = least(all.filter(f => f.p >= Math.min(minP, FAIR)), f => this.redo(f, best).u), fair = F.filter(f => f.p >= FAIR), cheap = fair.length && least(fair, f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
-      add(rec, 'rec'); add(best, 'top'); if (cheap) add(cheap, 'low'); for (const x of items) if (x.badges.includes('rec')) x.redo = this.redo(rec, best);
+      // 추천: 완성까지 드는 비용이 가장 낮은 조합. 실패하면 품질 우선이 넘겨받으므로 첫 시도는 반만 넘으면 된다.
+      const rec = least(all.filter(f => f.p >= Math.min(minP, FAIR)), f => f.done.u), fair = F.filter(f => f.p >= FAIR), cheap = fair.length && least(fair, f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
+      add(rec, 'rec'); add(all.find(f => f.pick.join() === best.pick.join()), 'top'); if (cheap) add(cheap, 'low');
       const pool = F.filter(f => f.p >= Math.min(Math.max(minP, rec.p), cheap ? cheap.p : 1)); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
     }
-    if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (this.steps.length && t.p > 0 && ok(t) && t.c <= maxC) add({ ...t, pick }); }
+    if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (!(t.p > 0) || !ok(t)) continue; const done = this.finish({ ...t, pick }, best); if (done.c <= maxC) add({ ...t, pick, done }); }
     return items;
   }
 }
 const credit = (x, i) => (x.outcome === 'done' ? 1 : x.bad >= 0 ? (x.bad === i ? DONE[x.outcome] * .6 : 1) : 1 - (1 - DONE[x.outcome]) / x.steps.length);
 export { credit };
 // 추천순은 표시가 붙은 조합을 먼저 두고, 나머지는 최고 성공률과의 차이를 5%포인트씩 묶어 가까운 묶음부터, 한 묶음 안에서는 싼 것부터 둔다.
-export function sortItems(items, by) {
+// 비용은 화면에 보이는 기준(완성까지, 또는 한 번)으로 견준다.
+export function sortItems(items, by, once = false) {
+  const cost = x => (once ? x.u : x.done.u);
   const peak = Math.max(...items.map(pct)), mark = x => { const i = BADGES.findIndex(b => x.badges.includes(b)); return i < 0 ? BADGES.length : i; }, band = x => Math.max(0, Math.ceil((peak - pct(x)) / NEAR) - 1);
-  const f = { rec: (a, b) => mark(a) - mark(b) || band(a) - band(b) || a.u / a.p - b.u / b.p, low: (a, b) => a.u - b.u || b.p - a.p, top: (a, b) => b.p - a.p || a.u - b.u }[by];
+  const f = { rec: (a, b) => mark(a) - mark(b) || band(a) - band(b) || a.done.u - b.done.u, low: (a, b) => cost(a) - cost(b) || b.p - a.p, top: (a, b) => b.p - a.p || cost(a) - cost(b) }[by];
   return [...items].sort(f);
 }
 const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);

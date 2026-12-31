@@ -4,20 +4,25 @@ import { TASKS, taskById, match, amount, minutesOf } from './tasks.js';
 export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
 export const MIN_P = [0, 50, 60, 70, 80, 90];
 // 목록을 보는 방법. 첫 값이 기본이다.
-export const LOOKS = { tab: ['api', 'plan'], sort: ['rec', 'low', 'top'], unit: ['run', 'unit', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
+export const LOOKS = { tab: ['api', 'plan'], sort: ['rec', 'low', 'top'], unit: ['done', 'run', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
 // 모델을 어디까지 섞을지. 제한 없이, 두 서비스까지, 한 서비스 안에서, 하나만, 고른 서비스 모두
 export const MIXES = { any: { max: 0 }, two: { max: 2 }, svc: { max: 1 }, one: { one: true, max: 1 }, every: { max: 0, all: true } };
 // 사람이 하면 걸리는 시간으로 고를 수 있는 값(분)
 export const MINUTES = [5, 15, 30, 60, 120, 240, 480, 960, 2400, 4800];
-// 한 달 횟수를 적지 않으면 하루 한 번으로, 사람이 이틀 넘게 걸릴 큰 일은 한 달에 한 번으로 본다.
-export const FREQ = 30, BIG = 960;
+// 한 달 횟수를 적지 않으면, 사람이 30분 안에 할 일은 하루 한 번, 네 시간 안에 할 일은 한 주에 한 번, 더 큰 일은 한 번 하고 마는 것으로 본다.
+const usual = min => (min <= 30 ? 30 : min < 240 ? 4 : 1);
+// 결과를 보고 고쳐 달라고 할 횟수. 코드를 새로 만드는 일의 4번은 실제 코딩 대화 74,998개(arXiv 2604.00436)에서 새로 만들라는 지시 하나에
+// 고쳐 달라는 지시가 4.2개였던 데서 왔다. 나머지는 자료를 찾지 못해 어림했다.
+export const EDITS = [0, 1, 2, 4, 8, 16], editsFor = (min, code) => (code && min >= 240 ? 4 : min >= 30 ? 1 : 0);
 export const START = { models: null, mix: 'any', minP: 70, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
   constructor() { this.text = ''; this.look = { ...LOOK }; this.filter = { ...START }; this.often = 0; this.setTask('general'); }
   // 잘못 짚었을 수 있을 때 보여 줄 다른 후보. 확실하거나, 사용자가 작업을 직접 골랐거나, 지난 결과를 쓰면 없다.
   get near() { if (!this.text || this.own || this.unsupported) return []; const m = match(this.text); return m.sure || !m.task || m.task.id !== this.tpl ? [] : m.near; }
-  get usual() { return this.task.time[0] + this.task.time[1] * this.qty > BIG ? 1 : FREQ; }
+  get usual() { return usual(this.task.time[0] + this.task.time[1] * this.qty); }
+  // 고쳐 달라고 할 횟수. turns 는 직접 고른 값이고, null 이면 일의 크기로 정한다.
+  get edits() { return this.turns ?? editsFor(this.minutes, this.steps.some(s => s.kind === 'code')); }
   get freq() { return this.often || this.usual; }
   set freq(n) { this.often = n; }
   // 사람이 하면 걸리는 시간(분). 단계나 난이도를 고치면 그만큼 늘거나 준다. mins 는 직접 고른 값이다.
@@ -27,21 +32,21 @@ export class Search {
   // 후보 모델. null 은 전체이고, 빈 목록은 하나도 고르지 않은 것이다.
   has(id) { return !this.filter.models || this.filter.models.includes(id); }
   svcs(models) { return [...new Set(models.filter(m => this.has(m.id)).map(m => m.svc))]; }
-  // 분량이 1이면 1건당 비용은 1회 비용과 같으므로 고르게 하지 않는다.
-  get units() { return LOOKS.unit.filter(k => k !== 'unit' || this.qty > 1); }
-  get unit() { return this.units.includes(this.look.unit) ? this.look.unit : 'run'; }
+  // 한 달에 한 번이면 한 달 비용은 완성까지 비용과 같으므로 고르게 하지 않는다.
+  get units() { return LOOKS.unit.filter(k => k !== 'month' || Math.max(this.usual, this.freq) > 1); }
+  get unit() { return this.units.includes(this.look.unit) ? this.look.unit : 'done'; }
   // 조합 방식 가운데 지금 결과가 달라질 수 있는 것만 고르게 한다. 단계가 하나면 섞을 것이 없다.
   mixes(models) {
     const n = this.svcs(models).length, steps = this.steps.length, can = { any: true, two: n > 2 && steps > 2, svc: n > 1, one: true, every: n > 1 && n <= steps };
     return steps < 2 ? [] : Object.keys(MIXES).filter(k => can[k] || this.filter.mix === k);
   }
   rules(models) { const { mix, ...f } = this.filter; return { ...f, ...MIXES[mix], svcs: f.models || mix === 'every' ? this.svcs(models) : [] }; }
-  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.mins = 0; this.own = this.past = this.none = this.unsupported = false; }
+  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.mins = 0; this.turns = null; this.own = this.past = this.none = this.unsupported = false; }
   ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; this.unsupported = !!m.unsupported; } }
-  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.mins = 0; this.own = this.past = true; this.none = this.unsupported = false; }
+  reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.mins = 0; this.turns = null; this.own = this.past = true; this.none = this.unsupported = false; }
   toHash(page) {
     if (!['list', 'detail'].includes(page)) return page; const f = this.filter, p = new URLSearchParams({ q: this.text, t: this.tpl, n: this.qty });
-    if (this.often) p.set('f', this.often); if (this.mins) p.set('h', this.mins); if (f.models?.length) p.set('k', f.models.join('.')); if (f.mix !== START.mix) p.set('mix', f.mix); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
+    if (this.often) p.set('f', this.often); if (this.mins) p.set('h', this.mins); if (this.turns != null) p.set('r', this.turns); if (f.models?.length) p.set('k', f.models.join('.')); if (f.mix !== START.mix) p.set('mix', f.mix); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
     if (page === 'detail' && this.pick) p.set('m', this.pick.join('.'));
     if (this.own) p.set('e', JSON.stringify(this.steps.map(s => [s.key, s.name, KINDS.indexOf(s.kind), s.d, ...s.n, ...s.in, s.out, s.cache, s.live].map(v => (typeof v === 'number' ? +v.toPrecision(12) : v))))); if (this.none) p.set('g', 1); if (this.unsupported) p.set('x', 1); for (const k in LOOKS) if (this.look[k] !== LOOK[k]) p.set(k, this.look[k]);
     return page + '?' + p;
@@ -51,7 +56,7 @@ export class Search {
     const ids = models.map(m => m.id), [name, query = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), page = PAGES.includes(name) ? name : ''; if (!['list', 'detail'].includes(page)) return page;
     const p = new URLSearchParams(query); if (!TPLS.has(p.get('t'))) return this.text ? page : '';
     const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
-    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.often = Math.round(n('f', 1, 1e6, 0)); this.mins = n('h', 1, 1e5, 0); this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
+    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.often = Math.round(n('f', 1, 1e6, 0)); this.mins = n('h', 1, 1e5, 0); this.turns = p.has('r') ? Math.round(n('r', 0, 99, 0)) : null; this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
     const minP = n('p', 0, 90, START.minP);
     const k = ids.filter(x => (p.get('k') || '').split('.').includes(x)); this.filter = { models: k.length && k.length < ids.length ? k : null, mix: Object.hasOwn(MIXES, p.get('mix')) ? p.get('mix') : START.mix, minP: MIN_P.includes(minP) ? minP : START.minP, maxC: n('c', 0, 1e9, 0) }; if (this.filter.mix === 'every' && this.svcs(models).length < 2) this.filter.mix = START.mix;
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
