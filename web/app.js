@@ -15,20 +15,21 @@ class App {
     this.cat = catalog; this.plans = plans.plans.filter(p => p.models.every(id => catalog.models.some(m => m.id === id))); this.planDate = plans.checked; this.byId = table(catalog.models); this.ids = Object.keys(this.byId); this.disk = disk; this.stale = stale;
     const asked = new URLSearchParams(location.search).get('lang'); this.readMine(); if (LANGS.includes(asked)) this.mine.lang = asked;
     this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.search = new Search(); this.search.filter.models = this.mine.models;
-    Object.assign(this, { page: '', typed: null, pressed: false, waiting: false, view: 'simple', outcome: '', message: '', open: '', items: [], scroll: 0 });
+    Object.assign(this, { page: '', typed: null, pressed: false, waiting: false, view: 'simple', outcome: '', message: '', folds: new Map(), items: [], scroll: 0 });
     this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
     this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
   }
-  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, svcs: s.svcs(this.cat.models), own, cache: this.mine.cache, batch: this.mine.batch } }); }
+  quote(own = this.mine.own, s = this.search) { return new Quote({ models: this.cat.models, plans: this.plans, log: this.records.mine, shared: this.records.shared, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: { ...s.filter, svcs: s.filter.models || s.filter.all ? s.svcs(this.cat.models) : [], own, cache: this.mine.cache, batch: this.mine.batch } }); }
   // 내 설정. 바꾼 것만 그때 저장한다. 그리면서 저장하면 두 탭이 서로 덮어쓴다.
-  readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: Array.isArray(me.models) ? this.ids.filter(x => me.models.includes(x)) : [], cache: me.cache !== false, batch: !!me.batch }; }
+  known(list) { const l = Array.isArray(list) ? this.ids.filter(x => list.includes(x)) : []; return l.length && l.length < this.ids.length ? l : null; }
+  readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: this.known(me.models), cache: me.cache !== false, batch: !!me.batch }; }
   setMine(change) { Object.assign(this.mine, change); this.disk.set('me', { ...this.disk.get('me'), ...change }); }
   sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][0], []); return s; }
   // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
   go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
   sync() { if (['list', 'detail'].includes(this.page)) try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
   route() {
-    const before = this.page; this.page = this.search.fromHash(location.hash, this.cat.models); if (!this.page) this.search.filter.models = this.mine.models; this.open = this.message = this.outcome = '';
+    const before = this.page; this.page = this.search.fromHash(location.hash, this.cat.models); if (!this.page) this.search.filter.models = this.mine.models; this.message = this.outcome = '';
     if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
   }
   // 고른 모델이 없거나 사라졌으면 추천 조합으로 채운다.
@@ -39,10 +40,8 @@ class App {
     document.documentElement.lang = this.locale.lang; document.title = this.page && this.search.text && ['list', 'detail'].includes(this.page) ? `${this.search.text} - ${this.locale.t('title')}` : this.locale.t('title');
     $('top').innerHTML = this.frame.top(); main.className = this.page ? '' : 'home'; main.innerHTML = (this.stale ? `<p class="sub">${this.locale.t('stale')}</p>` : '') + this.views[this.page].html(); $('foot').innerHTML = this.frame.foot();
     if (typed != null && $('q')) $('q').value = typed; if (id && id !== 'main') $(id)?.focus({ preventScroll: true });
-    const pop = this.open && $(this.open)?.querySelector('.pop'); if (pop) this.place(pop); this.sync();
+    for (const x of main.querySelectorAll('[data-some]')) x.indeterminate = true; this.sync();
   }
-  // 펼친 칸이 화면 오른쪽을 넘으면 안으로 당긴다.
-  place(pop) { pop.style.left = '0'; const over = pop.getBoundingClientRect().right - document.documentElement.clientWidth + 12; if (over > 0) pop.style.left = -over + 'px'; }
   // 숫자 칸을 읽는다. 읽을 수 없으면 null 이고 원래 값을 둔다.
   number(el, min, max = 1e9) { const v = readNumber(el.value); return v == null ? null : Math.min(max, Math.max(min, v)); }
   // 칸을 고친 직후 바로 다시 그리면 그 손짓으로 누르던 단추나 옮겨 가던 초점이 사라진다. 손짓이 끝난 뒤에 그린다.
@@ -55,42 +54,40 @@ class App {
     });
     document.addEventListener('submit', e => { e.preventDefault(); const text = e.target.q?.value.trim(); if (text) this.ask(text); });
     document.addEventListener('change', e => this.change(e.target)); addEventListener('pointerdown', () => { this.pressed = true; }, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { this.pressed = false; setTimeout(() => this.settle(), 30); }, true); document.addEventListener('click', e => this.click(e));
-    document.addEventListener('toggle', e => { const d = e.target; if (!d.matches?.('.pills details')) return; if (d.open) { for (const x of document.querySelectorAll('.pills details[open]')) if (x !== d) x.open = false; this.open = d.id; this.place(d.querySelector('.pop')); } else if (this.open === d.id) this.open = ''; }, true);
-    addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'maxC') e.target.blur(); if (e.key === 'Escape' && this.open) { const d = $(this.open); this.close(); d?.querySelector('summary').focus(); } });
+    addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'maxC') e.target.blur(); });
   }
-  close() { const d = this.open && $(this.open); this.open = ''; if (d) d.open = false; }
   ask(text) { document.activeElement?.blur(); this.search.ask(text, this.records.mine); this.typed = null; this.search.look = { ...LOOK }; this.go('list'); }
   change(el) {
     const d = el.dataset, s = this.search, f = s.filter, flip = (l, v) => (el.checked ? [...new Set([...l, v])] : l.filter(x => x !== v)), n = (min, max) => this.number(el, min, max); this.message = '';
     if (el.id === 'file') return this.import(el.files[0]);
-    if ('must' in d) f.all = el.checked; else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
-    else if (el.name === 'max') f.max = +el.value; else if (el.name === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
+    if (d.m || d.svc || 'every' in d) this.setModels(d, el.checked); else if (d.own) this.setMine({ own: flip(this.mine.own, d.own) }); else if (d.me) this.setMine({ [d.me]: el.checked });
+    else if (el.id === 'max') { f.all = el.value === 'all'; f.max = f.all ? START.max : +el.value; } else if (el.id === 'minP') f.minP = MIN_P.includes(+el.value) ? +el.value : 50; else if (el.id === 'maxC') f.maxC = this.locale.toUsd(n(0) || 0);
     else if (el.id === 'tpl') s.setTask(el.value); else if (el.id === 'qty') s.qty = Math.round(n(1) ?? s.qty); else if (el.id === 'freq') s.freq = Math.round(n(1, 1e6) ?? s.freq); else if (el.id === 'sort' || el.id === 'unit') s.look[el.id] = el.value;
     else if (d.e) this.step(+el.closest('tr').dataset.i, d.e, el, n); else return;
     this.later();
   }
-  // 후보 모델은 다음에 와도 그대로 둔다. 모두 고른 것은 고르지 않은 것과 같다.
-  setModels(list) { const f = this.search.filter; f.models = list.length === this.ids.length ? [] : this.ids.filter(x => list.includes(x)); if (this.search.svcs(this.cat.models).length < 2) f.all = false; this.setMine({ models: f.models }); this.draw(); }
+  // 후보 모델은 다음에 와도 그대로 둔다. 하나를 뺀 서비스는 접히지 않게 펼쳐 둔다.
+  setModels({ m, svc }, on) {
+    const f = this.search.filter, hit = x => (m ? x.id === m : svc ? x.svc === svc : true), list = this.cat.models.filter(x => (hit(x) ? on : this.search.has(x.id))).map(x => x.id); f.models = list.length === this.ids.length ? null : list;
+    if (m) this.folds.set(this.byId[m].svc, true); if (this.search.svcs(this.cat.models).length < 2) f.all = false; this.setMine({ models: f.models });
+  }
   step(i, what, el, n) {
     const s = this.search, st = s.steps[i]; if (what === 'model') { s.pick[i] = el.value; return; } s.own = true;
     if (what === 'name') st.name = el.value.trim().slice(0, 60); else if (what === 'kind') st.kind = el.value; else if (what === 'd') st.d = +el.value; else { const v = n(1); if (v == null) return; if (what === 'out') st.out = v; else { const old = at(st[what], s.qty); st[what] = old > 0 ? st[what].map(x => x * v / old) : [v, 0]; } }
   }
   async click(e) {
-    const el = e.target; if (this.open && !el.closest('.pills details')) this.close(); const b = el.closest('button,a'); if (!b) return; const d = b.dataset, s = this.search;
+    const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset, s = this.search;
     // 화면 안의 이동은 직접 처리한다. 다른 화면에 끼워 넣어도 새 창이 열리지 않는다.
     const to = b.getAttribute('href'); if (to?.startsWith('#') && b.id !== 'back') { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (location.hash.replace(/^#/, '') === to.slice(1)) this.route(); else location.hash = to; return; }
     if ('ex' in d) this.ask(b.textContent); else if (d.tab) { s.look.tab = d.tab; this.draw(); } else if (d.view) { this.view = d.view; this.draw(); }
-    else if (d.m) { const now = s.filter.models; this.setModels(now.includes(d.m) ? now.filter(x => x !== d.m) : [...now, d.m]); }
-    else if (d.svc) { const now = s.filter.models, of = this.cat.models.filter(m => m.svc === d.svc).map(m => m.id), on = of.every(x => now.includes(x)); this.setModels(on ? now.filter(x => !of.includes(x)) : [...now, ...of]); }
-    else if ('every' in d) this.setModels([]);
+    else if (d.fold) { this.folds.set(d.fold, b.getAttribute('aria-expanded') !== 'true'); this.draw(); }
     else if (d.item) { this.scroll = scrollY; s.pick = [...this.items[+d.item].pick]; this.go('detail'); }
     else if (d.del) { s.steps.splice(+d.del, 1); s.pick.splice(+d.del, 1); s.own = true; this.draw(); $('name' + Math.min(+d.del, s.steps.length - 1))?.focus(); }
     else if (d.oc) { this.outcome = d.oc; this.message = ''; this.draw(); }
     else if ('use' in d || 'rm' in d) await this.record(b);
-    else await this[{ lang: 'swap', reset: 'reset', loosen: 'loosen', back: 'toList', add: 'addStep', save: 'save', share: 'share', copy: 'copy', csv: 'csv', json: 'json', export: 'export', import: 'pickFile' }[b.id]]?.(b, e);
+    else await this[{ lang: 'swap', loosen: 'loosen', back: 'toList', add: 'addStep', save: 'save', share: 'share', copy: 'copy', csv: 'csv', json: 'json', export: 'export', import: 'pickFile' }[b.id]]?.(b, e);
   }
   swap() { const old = this.locale.i; this.setMine({ lang: LANGS[1 - old] }); this.locale = new Locale(this.mine.lang, this.cat.rate); const n = EXAMPLES[old].indexOf(this.search.text); if (n >= 0) this.search.text = EXAMPLES[1 - old][n]; this.message = ''; if (!this.page) this.typed = $('q').value; this.draw(); this.typed = null; }
-  reset() { this.search.filter = { ...START, models: this.search.filter.models }; this.setMine({ own: [], cache: true, batch: false }); this.open = ''; this.draw(); $('d-model-s')?.focus(); }
   // 결과가 없을 때 후보 모델만 남기고 걸러 내는 조건을 모두 푼다.
   loosen() { Object.assign(this.search.filter, { all: false, minP: 0, maxC: 0 }); this.draw(); }
   toList(_, e) { e.preventDefault(); this.go('list'); }

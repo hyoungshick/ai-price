@@ -4,20 +4,21 @@ import { TASKS, taskById, match, amount } from './tasks.js';
 export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
 export const MIN_P = [0, 50, 60, 70, 80, 90];
 // 목록을 보는 방법. 첫 값이 기본이다.
-export const LOOKS = { tab: ['all', 'mix', 'one', 'plan'], sort: ['rec', 'low', 'top'], unit: ['run', 'unit', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
-export const START = { models: [], all: false, max: 2, minP: 50, maxC: 0 };
+export const LOOKS = { tab: ['all', 'one', 'plan'], sort: ['rec', 'low', 'top'], unit: ['run', 'unit', 'month', 'tokens'] }, LOOK = Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v[0]]));
+export const START = { models: null, all: false, max: 2, minP: 50, maxC: 0 };
 const TPLS = new Set(TASKS.map(t => t.id)), limit = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Search {
   constructor() { this.text = ''; this.look = { ...LOOK }; this.filter = { ...START }; this.freq = 1; this.setTask('general'); }
   get task() { return taskById[this.tpl]; }
-  // 후보 모델이 속한 서비스. 비어 있으면 모든 서비스다.
-  svcs(models) { return [...new Set(models.filter(m => this.filter.models.includes(m.id)).map(m => m.svc))]; }
+  // 후보 모델. null 은 전체이고, 빈 목록은 하나도 고르지 않은 것이다.
+  has(id) { return !this.filter.models || this.filter.models.includes(id); }
+  svcs(models) { return [...new Set(models.filter(m => this.has(m.id)).map(m => m.svc))]; }
   setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.own = this.past = this.none = this.unsupported = false; }
   ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; this.unsupported = !!m.unsupported; } }
   reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.own = this.past = true; this.none = this.unsupported = false; }
   toHash(page) {
     if (!['list', 'detail'].includes(page)) return page; const f = this.filter, p = new URLSearchParams({ q: this.text, t: this.tpl, n: this.qty });
-    if (this.freq > 1) p.set('f', this.freq); if (f.models.length) p.set('k', f.models.join('.')); if (f.all) p.set('all', 1); if (f.max !== START.max) p.set('max', f.max); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
+    if (this.freq > 1) p.set('f', this.freq); if (f.models?.length) p.set('k', f.models.join('.')); if (f.all) p.set('all', 1); if (f.max !== START.max) p.set('max', f.max); if (f.minP !== START.minP) p.set('p', f.minP); if (f.maxC) p.set('c', +f.maxC.toPrecision(6));
     if (page === 'detail' && this.pick) p.set('m', this.pick.join('.'));
     if (this.own) p.set('e', JSON.stringify(this.steps.map(s => [s.key, s.name, KINDS.indexOf(s.kind), s.d, ...s.n, ...s.in, s.out, s.cache, s.live].map(v => (typeof v === 'number' ? +v.toPrecision(12) : v))))); if (this.none) p.set('g', 1); if (this.unsupported) p.set('x', 1); for (const k in LOOKS) if (this.look[k] !== LOOK[k]) p.set(k, this.look[k]);
     return page + '?' + p;
@@ -29,7 +30,7 @@ export class Search {
     const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
     this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.freq = Math.round(n('f', 1, 1e6, 1)); this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
     const max = n('max', 0, 2, START.max), minP = n('p', 0, 90, START.minP);
-    this.filter = { models: ids.filter(x => (p.get('k') || '').split('.').includes(x)), all: false, max: [0, 1, 2].includes(max) ? max : 2, minP: MIN_P.includes(minP) ? minP : 50, maxC: n('c', 0, 1e9, 0) }; this.filter.all = p.has('all') && this.svcs(models).length > 1;
+    const k = ids.filter(x => (p.get('k') || '').split('.').includes(x)); this.filter = { models: k.length && k.length < ids.length ? k : null, all: false, max: [0, 1, 2].includes(max) ? max : 2, minP: MIN_P.includes(minP) ? minP : 50, maxC: n('c', 0, 1e9, 0) }; this.filter.all = p.has('all') && this.svcs(models).length > 1;
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
     const m = (p.get('m') || '').split('.'); this.pick = m.length === this.steps.length && m.some(x => ids.includes(x)) ? m.map(x => (ids.includes(x) ? x : null)) : null; // 사라진 모델 자리만 비운다
     return page;
