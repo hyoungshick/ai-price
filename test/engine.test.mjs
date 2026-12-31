@@ -72,7 +72,7 @@ test('이상한 기록 파일이 화면을 망가뜨리지 않는다', () => { c
 test('모두의 통계는 정해진 무게를 넘지 못한다', () => { const st = taskById.survey.steps[2], m = M.sonnet, base = q('survey').success(st, m), cells = Array.from({ length: 200 }, (_, i) => ['survey', 'write', 6 + i % 2, 'sonnet', m.ver, 50, 0]); assert.ok(q('survey', { shared: { cells, calib: [] } }).success(st, m) > base * .3); });
 
 test('후보 모델을 고르면 그 모델만 쓴다', () => { const pick = ['opus', 'dsflash', 'kimiflash'], l = q('survey', { opt: { models: pick } }).list(); assert.ok(l.length); for (const x of l) for (const id of x.pick) assert.ok(pick.includes(id)); });
-test('첫 화면의 예시는 모두 알맞은 작업과 분량으로 이어진다', () => { const want = [['mail', 1], ['minutes', 1], ['papersum', 1], ['slides', 10], ['essay', 2], ['trip', 4], ['bug', 1]]; for (const list of EXAMPLES) list.forEach((x, i) => { const s = new Search(); s.ask(x, []); assert.deepEqual([s.tpl, s.qty], want[i], x); }); });
+test('첫 화면의 예시는 모두 알맞은 작업과 분량으로 이어진다', () => { const want = [['mail', 1], ['minutes', 1], ['trip', 4], ['paper', 1], ['survey', 30], ['course', 15], ['app', 8], ['game', 20]]; for (const list of EXAMPLES) list.forEach((x, i) => { const s = new Search(); s.ask(x, []); assert.deepEqual([s.tpl, s.qty], want[i], x); }); });
 
 test('조합 방식마다 정한 만큼만 섞는다', () => { const s = new Search(); s.ask('논문 100편 요약해서 서베이 초안', []); s.filter.models = ['opus', 'sonnet', 'haiku', 'helium', 'dspro']; const run = mix => { s.filter.mix = mix; return new Quote({ models: cat.models, plans, tpl: s.tpl, steps: s.steps, qty: s.qty, opt: s.rules(cat.models) }).list(); }, svc = x => new Set(x.pick.map(id => M[id].svc)).size;
   const one = run('one'); assert.ok(one.length && one.every(x => x.one) && one.some(x => x.badges.includes('rec'))); assert.ok(run('svc').every(x => svc(x) === 1)); assert.ok(run('two').every(x => svc(x) <= 2)); assert.ok(run('every').every(x => svc(x) === 3)); assert.ok(run('any').length); assert.ok(s.mixes(cat.models).includes('every')); });
@@ -91,9 +91,9 @@ test('구독이 없으면 순서를 정하는 값은 실제 비용과 같다', (
 test('추천, 품질 우선, 가성비가 화면에 적은 기준 그대로다', () => {
   const pct = x => Math.round(x.p * 100), near = (x, y) => Math.abs(x - y) <= 1e-9 * Math.abs(y) + 1e-15;
   for (const t of TASKS) for (const own of [[], ['cmax', 'gpro']]) for (const minP of [0, .7]) {
-    const a = q(t.id, { opt: { own, max: 0 } }), l = a.list({ minP }), F = a.frontier().filter(x => x.p >= minP), f = b => l.find(x => x.badges.includes(b)); if (!F.length) { assert.equal(l.length, 0); continue; }
+    const a = q(t.id, { opt: { own, max: 0 } }), l = a.list({ minP }), F = a.frontier().filter(x => pct(x) >= Math.round(minP * 100)), f = b => l.find(x => x.badges.includes(b)); if (!F.length) { assert.equal(l.length, 0); continue; }
     const top = f('top'), rec = f('rec'), worth = x => WORTH / 100 * Math.log10(Math.max(x.u, 1e-12)) - x.p, fair = F.filter(x => x.p >= .5);
-    assert.equal(pct(top), Math.max(...F.map(pct)), t.id); assert.ok(near(rec.redo.u, Math.min(...F.map(x => a.redo(x, top).u))), t.id); assert.ok(rec.redo.u <= top.u + 1e-15 && rec.redo.p >= top.p - 1e-12, t.id);
+    assert.equal(pct(top), Math.max(...F.map(pct)), t.id); assert.ok(near(rec.redo.u, Math.min(...a.frontier().filter(x => x.p >= Math.min(minP, .5)).map(x => a.redo(x, top).u))), t.id); assert.ok(rec.redo.u <= top.u + 1e-15 && rec.redo.p >= top.p - 1e-12, t.id);
     if (fair.length) assert.ok(near(worth(f('low')), Math.min(...fair.map(worth))), t.id); else assert.ok(!f('low'), t.id);
     const rest = sortItems(l, 'rec').filter(x => !x.badges.length), band = x => Math.max(0, Math.ceil((pct(top) - pct(x)) / NEAR) - 1); assert.ok(rest.every((x, i) => !i || band(rest[i - 1]) <= band(x)), t.id);
   }
@@ -103,3 +103,4 @@ test('오래 걸리는 일일수록, 능력이 낮을수록 성공률이 낮다'
 test('더 나은 조합에 넘기면 최종 성공률이 그 조합보다 낮지 않고, 같은 수준에 다시 맡기면 거의 오르지 않는다', () => { for (const p of [.05, .4, .8]) for (const b of [.8, .9, .97]) if (b >= p) { const x = handover(p, b); assert.ok(x >= b && x < 1); } assert.ok(handover(.8, .8) < .85); });
 test('시간을 직접 고르면 그 값으로 계산하고 주소에 남는다', () => { const s = new Search(); s.ask('계약서 검토', []); const auto = s.minutes; s.mins = 480; const b = new Search(); b.fromHash('#' + s.toHash('list'), cat.models); assert.equal(b.minutes, 480); s.setTask('mail'); assert.equal(s.mins, 0); assert.ok(auto < 480); s.steps.push({ ...s.steps[0] }); assert.ok(Math.abs(s.minutes - 20) < 1e-9); });
 test('처음 조건은 조합 제한 없음, 성공률 70% 이상이다', () => { assert.equal(START.mix, 'any'); assert.equal(START.minP, 70); });
+test('큰 일은 한 달에 한 번, 작은 일은 하루 한 번으로 보고, 적은 횟수는 지킨다', () => { const s = new Search(); s.ask('2D 액션 RPG 게임 개발', []); assert.equal(s.freq, 1); s.ask('영어 메일 답장 쓰기', []); assert.equal(s.freq, 30); s.freq = 3; const b = new Search(); b.fromHash('#' + s.toHash('list'), cat.models); assert.equal(b.freq, 3); });

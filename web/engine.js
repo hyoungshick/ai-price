@@ -107,15 +107,16 @@ export class Quote {
   // x 로 먼저 하고, 실패한 만큼만 best 로 다시 할 때의 평균 비용과 최종 성공률. x 가 best 면 한 번만 한다.
   redo(x, best) { const again = x.pick.join() !== best.pick.join(), k = again ? 1 - x.p : 0; return { again, c: x.c + k * best.c, u: x.u + k * best.u, p: again ? handover(x.p, best.p) : x.p, best }; }
   list({ minP = 0, maxC = Infinity } = {}) {
-    let F = this.frontier().filter(f => f.p >= minP && f.c <= maxC); const items = [], seen = new Map();
+    const all = this.frontier().filter(f => f.c <= maxC), ok = f => pct(f) >= Math.round(minP * 100), F = all.filter(ok); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
       // 추천: 먼저 써 보고 실패하면 품질 우선으로 넘길 때 평균 비용이 가장 낮은 조합. 최종 성공률은 품질 우선보다 낮아지지 않는다.
-      const best = this.best(F), rec = least(F, f => this.redo(f, best).u), fair = F.filter(f => f.p >= FAIR), cheap = fair.length && least(fair, f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
+      // 추천은 다시 맡긴 뒤의 최종 성공률이 조건을 넘으면 되므로, 첫 시도는 반만 넘으면 된다.
+      const best = this.best(F), rec = least(all.filter(f => f.p >= Math.min(minP, FAIR)), f => this.redo(f, best).u), fair = F.filter(f => f.p >= FAIR), cheap = fair.length && least(fair, f => WORTH / 100 * Math.log10(Math.max(f.u, 1e-12)) - f.p);
       add(rec, 'rec'); add(best, 'top'); if (cheap) add(cheap, 'low'); for (const x of items) if (x.badges.includes('rec')) x.redo = this.redo(rec, best);
-      const pool = F.filter(f => f.p >= Math.min(rec.p, cheap ? cheap.p : 1)); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
+      const pool = F.filter(f => f.p >= Math.min(Math.max(minP, rec.p), cheap ? cheap.p : 1)); for (let k = 1; k <= 6; k++) add(pool[Math.round(k / 7 * (pool.length - 1))]);
     }
-    if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (this.steps.length && t.p > 0 && t.p >= minP && t.c <= maxC) add({ ...t, pick }); }
+    if (!(this.opt.all && this.opt.svcs.length > 1)) for (const m of this.allowed) { const pick = this.steps.map(() => m.id), t = this.total(pick); if (this.steps.length && t.p > 0 && ok(t) && t.c <= maxC) add({ ...t, pick }); }
     return items;
   }
 }

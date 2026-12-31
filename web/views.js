@@ -32,7 +32,7 @@ class View {
   // 표시가 붙은 까닭. 추천은 먼저 해 보고 실패하면 품질 우선으로 넘길 때의 결과를 함께 적는다.
   why(x) {
     const l = this.marks(x), { redo: r } = x; if (!l.length) return '';
-    const text = b => (b !== 'rec' ? this.t('why_' + b) : r.again ? this.t(r.best.c ? 'redo' : 'redoFree', { p: this.l.pct(r.p), c: this.l.money(r.c), t: this.l.money(r.best.c) }) : l.includes('top') ? this.t('why_rec') : '');
+    const text = b => (b === 'top' && l.includes('rec') && !r.again ? '' : b !== 'rec' ? this.t('why_' + b) : r.again ? this.t(r.best.c ? 'redo' : 'redoFree', { p: this.l.pct(r.p), c: this.l.money(r.c), t: this.l.money(r.best.c) }) : l.includes('top') ? this.t('why_rec') : '');
     return `<span class="steps">${l.map(text).filter(Boolean).map(t => `<span>${t}</span>`).join('')}</span>`;
   }
   // 셋 중 하나도 성공하기 어려운 조합에는 추천 표시를 붙이지 않는다.
@@ -74,7 +74,7 @@ ${sale.length ? more('sale', this.t('sale'), !me.cache || me.batch, sale.map(k =
   html() {
     if (this.s.unsupported) return `<h1>${esc(this.s.text)}</h1><p>${this.t('unsupported')}</p><div class="ex" style="justify-content:flex-start">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div>`;
     const { app, s } = this, { tab, sort } = s.look, unit = s.unit, f = s.filter, q = app.quote(), exact = q.list({ minP: f.minP / 100, maxC: f.maxC || Infinity }), items = exact.length ? exact : q.list({ maxC: f.maxC || Infinity }).length ? q.list({ maxC: f.maxC || Infinity }) : q.list(), rows = tab === 'plan' ? [] : sortItems(items, sort); app.items = rows;
-    const mine = app.plans.some(p => app.mine.own.includes(p.id)), note = [s.none ? this.t('general') : s.past ? this.t('past') : '', s.task.each && s.qty > 1 ? this.t('eachNote') : '', mine && tab !== 'plan' && s.steps.some(x => !q.chatable(x)) ? this.t('ownMany') : ''].filter(Boolean).join(' ');
+    const mine = app.plans.some(p => app.mine.own.includes(p.id)), note = [s.none ? this.t('general') : s.past ? this.t('past') : '', s.task.each && s.qty > 1 ? this.t('eachNote') : '', s.tpl === 'game' ? this.t('gameNote') : '', mine && tab !== 'plan' && s.steps.some(x => !q.chatable(x)) ? this.t('ownMany') : ''].filter(Boolean).join(' ');
     return `<div class="cols">${this.side()}<div><h1>${esc(s.text || s.task.name[this.l.i])}</h1>
 <div id="cond">${this.field('tpl', this.t('task'), this.select('tpl', TASKS.map(t => [t.id, t.name[this.l.i]]), s.tpl))}${this.field('qty', this.l.lang === 'ko' && s.task.unit[5] || this.t('amount'), `<input id="qty" inputmode="numeric" value="${this.l.num(s.qty)}">`, s.task.unit[this.l.i])}${this.field('mins', this.t(s.task.each && s.qty > 1 ? 'humanEach' : 'human'), this.select('mins', [[0, this.t('about', { t: this.l.time(s.auto) })], ...[...new Set([...MINUTES, ...(s.mins ? [s.mins] : [])])].sort((a, b) => a - b).map(m => [m, this.l.time(m)])], s.mins, 0))}${tab === 'plan' || unit === 'month' ? this.field('freq', this.t('monthly'), `<input id="freq" inputmode="numeric" value="${this.l.num(s.freq)}">`, this.t('times')) : ''}</div>${note ? `<p class="sub">${note}</p>` : ''}
 <div class="tabs">${[['api', 'tabApi'], ['plan', 'tabPlan']].map(([k, n]) => `<button id="tab-${k}" data-tab="${k}" aria-pressed="${tab === k}">${this.t(n)}</button>`).join('')}</div>
