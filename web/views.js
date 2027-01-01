@@ -1,6 +1,6 @@
 // 쪽마다 HTML 을 만든다. 상태는 app 에서 읽기만 한다. 밖에서 온 글은 모두 esc 를 거친다.
 import { ability, at, calls, sortItems, EDIT, KINDS, NEAR, WORTH } from './engine.js';
-import { TASKS, CORE, PRESETS, GENERICS, EXAMPLES, taskById } from './tasks.js';
+import { CORE, PRESETS, GENERICS, EXAMPLES, taskById } from './tasks.js';
 import { GROUPS } from './presets.js';
 import { MIN_P, MINUTES, EDITS, START } from './state.js';
 export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', mistral: 'Mistral' };
@@ -16,7 +16,7 @@ class View {
   t(k, v) { return this.l.t(k, v); }
   names(ids) { return [...new Set(ids)].map(id => esc(this.app.byId[id].name)).join(' + '); }
   stamp() { const c = this.app.cat; return `${this.t('stamp', { d: `<time datetime="${esc(c.checked)}">${this.l.when(c.checked)}</time>`, a: this.l.ago(c.checked) })}`; }
-  form() { return `<form class="find" role="search"><input id="q" name="q" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" list="hints" placeholder="${this.t('hint')}" aria-label="${this.t('hint')}" value="${esc(this.app.typed ?? (this.app.page ? this.s.text : ''))}"><datalist id="hints">${TASKS.filter(t => !t.generic && t.id !== 'general').map(t => `<option value="${esc(t.name[this.l.i])}">`).join('')}</datalist><button class="main">${this.t('go')}</button></form>`; }
+  form() { return `<form class="find" role="search"><input id="q" name="q" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" placeholder="${this.t('hint')}" aria-label="${this.t('hint')}" value="${esc(this.app.typed ?? (this.app.page ? this.s.text : ''))}"><button class="main">${this.t('go')}</button></form>`; }
   check(id, on, text, data, some = false) { return `<label class="ck"><input type="checkbox" id="${id}" ${data}${on ? ' checked' : ''}${some ? ' data-some' : ''}><span>${esc(text)}</span></label>`; }
   // 이름, 칸, 단위를 한 묶음으로 만든다. 모든 입력이 이것을 거친다.
   field(id, name, body, unit = '') { return `<div class="field"><label for="${id}">${name}</label>${unit ? `<span class="unit">${body}<span>${unit}</span></span>` : body}</div>`; }
