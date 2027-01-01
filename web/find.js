@@ -34,6 +34,8 @@ export class Finder {
     const df = this.df = new Map(), add = k => df.set(k, (df.get(k) || 0) + 1); for (const d of this.docs) { for (const k of d.all.keys()) add(k); for (const w of d.topic) if (!d.all.has('w' + w)) add('w' + w); }
     this.idf = k => Math.log(1 + this.docs.length / (df.get(k) || 1)); this.known = k => df.has(k); this.docs.forEach(d => { d.sums = d.says.map(s => this.sum(s)); });
   }
+  // 사전이 이 이름의 낱말을 아는지. 아는 이름은 일반 명사로 바꾸지 않는다.
+  knows(name) { return tokens(name).some(t => this.df.has('w' + t.w) || t.same.length > 0); }
   sum(f) { let a = 0; for (const [k, v] of f) a += v * this.idf(k); return a; }
   // 낱말 하나가 이 작업과 얼마나 닿는지. 같은 말, 관련 낱말, 뜻이 같은 말, 글자가 겹치는 말 순서로 본다.
   touch(t, d) {

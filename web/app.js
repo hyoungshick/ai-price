@@ -50,7 +50,12 @@ class App {
     document.documentElement.lang = this.locale.lang; document.title = this.page && this.search.text && ['list', 'detail'].includes(this.page) ? `${this.search.text} - ${this.locale.t('title')}` : `${this.locale.t('title')} - ${this.locale.t('tagline')}`;
     $('top').innerHTML = this.frame.top(); main.className = this.page ? '' : 'home'; main.innerHTML = (this.stale ? `<p class="sub">${this.locale.t('stale')}</p>` : '') + this.views[this.page].html(); $('foot').innerHTML = this.frame.foot();
     if (typed != null && $('q')) $('q').value = typed; if (id && id !== 'main') $(id)?.focus({ preventScroll: true });
-    for (const x of main.querySelectorAll('[data-some]')) x.indeterminate = true; this.sync();
+    for (const x of main.querySelectorAll('[data-some]')) x.indeterminate = true; this.sync(); this.fillTasks();
+  }
+  // 작업 목록을 채운다. 화면을 먼저 보여 주고 잠깐 뒤에, 그 전에 칸을 건드리면 그 자리에서 채운다.
+  fillTasks() {
+    const el = $('tpl'); if (!el?.dataset.fill) return; const fill = () => { if (!el.dataset.fill || !el.isConnected) return; delete el.dataset.fill; el.innerHTML = this.views.list.taskOptions(); };
+    for (const k of ['pointerdown', 'touchstart', 'focus', 'keydown']) el.addEventListener(k, fill, { passive: true }); if (document.activeElement === el) fill(); else setTimeout(fill, 120);
   }
   // 숫자 칸을 읽는다. 읽을 수 없으면 null 이고 원래 값을 둔다.
   number(el, min, max = 1e9) { const v = readNumber(el.value); return v == null ? null : Math.min(max, Math.max(min, v)); }

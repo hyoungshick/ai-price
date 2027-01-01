@@ -50,6 +50,8 @@ export const FORMULA = 4;
 const SPREAD = { known: .5, cell: MEASURED.spread.cell, frame: MEASURED.spread.frame, none: .9 };
 // 도구를 쓰며 이어 가는 틀. 실측이 없는 작업은 이 틀일 때만 실측에서 배운 보정을 쓴다. 글 한 편 쓰기처럼 한두 번에 끝나는 일은 견줄 실측이 없어 계산식 그대로다.
 const span = mins => Math.log2(Math.min(MEASURED.span[1], Math.max(MEASURED.span[0], mins)) / 240);
+// 조합을 찾을 때 단계마다 들고 가는 후보 수의 한도. 단계가 많을수록 줄여, 단계를 아무리 늘려도 전체 계산량이 같은 크기에 묶인다. 다섯 단계까지는 5000이다.
+const states = steps => Math.min(5000, Math.floor(25000 / steps));
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
 // 비용이 10배가 되면 성공률이 이만큼(%포인트)은 올라야 더 비싼 조합이 가성비가 된다.
 export const WORTH = 7, NEAR = 5, BADGES = ['rec', 'top', 'low'];
@@ -85,9 +87,10 @@ export class Quote {
     f = m.media ? [1, 1, 'none'] : k && k[2] === m.ver ? [k[0], k[1], 'known'] : cell ? [Math.exp(cell.a[0] + b[0]), Math.exp(cell.a[1] + b[1]), 'cell'] : line ? [Math.exp(line[0] + line[1] * x + b[0]), Math.exp(line[2] + line[3] * x + b[1]), 'frame'] : [1, 1, 'none'];
     this.fits_.set(m.id, f); return f;
   }
-  // 고른 조합의 예상 범위 폭. 단계마다의 근거 가운데 가장 약한 것을 따른다.
-  width(pick) { const order = ['known', 'cell', 'frame', 'none']; let worst = 0; this.steps.forEach((st, i) => { const m = this.byId[pick[i]]; if (m && !isMedia(st.kind)) worst = Math.max(worst, order.indexOf(this.fit(m)[2])); }); return Math.exp(SPREAD[order[worst]] * this.calib.shrink);
-  }
+  // 고른 조합의 근거. 단계마다의 근거 가운데 가장 약한 것을 따른다.
+  basis(pick) { const order = ['known', 'cell', 'frame', 'none']; let worst = -1; this.steps.forEach((st, i) => { const m = this.byId[pick[i]]; if (m && !isMedia(st.kind)) worst = Math.max(worst, order.indexOf(this.fit(m)[2])); }); return worst < 0 ? 'none' : order[worst]; }
+  // 고른 조합의 예상 범위 폭
+  width(pick) { return Math.exp(SPREAD[this.basis(pick)] * this.calib.shrink); }
   // 도구를 쓰며 같은 맥락을 이어 가는 코딩 단계에서 한 번에 이어지는 호출 수. 하나씩 따로 맡기는 일은 하나마다 새로 시작한다.
   // 호출이 이어질수록 앞 내용은 캐시에서 읽히고(새로 읽는 몫은 대략 2/호출 수), 호출마다의 추론은 짧아진다. 실측 비용과 견주어 정했다(scripts/measure.mjs).
   loop(st, n) { return st.kind === 'code' && st.cache > 0 ? Math.max(1, this.each ? n / this.qty : n) : 1; }
@@ -146,7 +149,7 @@ export class Quote {
       for (const [bit, l] of groups) groups.set(bit, pareto(l));
       for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if ((max && count(k) > max) || count(must & ~k) > left) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, u: f.u + o.u, p: f.p * o.p, q: f.q * o.q, r: f.r + o.r, prev: f, id: o.id }); next.set(k, l); }
       // 어떤 조건이 들어와도 일의 양이 정해진 한도를 넘지 않게 전체 몫을 나눠 갖는다.
-      const cap = Math.max(4, Math.min(600, Math.floor(5000 / next.size)));
+      const cap = Math.max(this.steps.length > 5 ? 2 : 4, Math.min(600, Math.floor(states(this.steps.length) / next.size)));
       F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > cap) { const g = l.length / cap; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
     }
     return pareto([...F].filter(([k]) => (k & must) === must).flatMap(([, l]) => l)).map(({ prev, id, ...f }) => { const pick = [id]; for (let x = prev; x && x.prev; x = x.prev) pick.push(x.id); return { ...f, pick: pick.reverse() }; });

@@ -237,8 +237,8 @@ house|B|300|||집 구하기|Find a home|전셋집;아파트 매매;월세 구하
 car|B|180|||자동차 고르기|Choose a car|중고차;신차 비교;전기차 추천;리스 비교;buy a car;used car;ev comparison
 buy|B|60|||제품 비교와 추천|Product comparison|노트북 추천;가전 비교;뭐 살까;선물 추천;살 만한;which laptop;best product;gift ideas;what should I buy
 pcbuild|B|60|||컴퓨터 부품 견적|PC build and hardware|조립 컴퓨터;그래픽카드 고르기;게이밍 컴퓨터;업그레이드 추천;PC build;which graphics card;upgrade my computer
-accounting|D|240|||장부와 회계 정리|Bookkeeping|회계 장부;손익계산서;결산;재무 모델;balance sheet;profit and loss;financial model
-finmodel|D|480|||재무 모델과 사업성 계산|Financial model|손익분기점;현금 흐름표;투자 수익률 계산;재무 추정;원가 계산;financial model;break-even analysis;cash flow projection;valuation
+accounting|D|240|||장부와 회계 정리|Bookkeeping|회계 장부;손익계산서;결산;분개;balance sheet;profit and loss;bookkeeping
+finmodel|D|480|||재무 모델과 사업성 계산|Financial model|손익분기점;현금 흐름표;투자 수익률 계산;재무 추정;원가 계산;financial model;break-even analysis;cash flow projection;valuation;엑셀 재무 모델;재무 모델 만들기;excel financial model;three statement model
 subscription|S|20|||구독과 고정비 정리|Review subscriptions|구독 서비스 정리;통신비 줄이기;고정비;cancel subscriptions;phone plan
 `],
 ['생활', 'Daily life', `

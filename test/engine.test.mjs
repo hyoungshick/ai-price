@@ -71,7 +71,31 @@ test('사람들이 흔히 적는 말에서 작업과 분량을 바르게 찾는�
 test('숫자 칸은 3만, 1,200원, 2.5k 를 알아듣는다', () => { for (const [a, b] of [['3만', 30000], ['1만5천', 15000], ['1,200원', 1200], ['$2.5', 2.5], ['2.5k', 2500], ['30,000', 30000], ['x', null], ['', null]]) assert.equal(readNumber(a), b, a); assert.equal(digits('3 months'), '3 months'); const ko = new Locale('ko', 1000); assert.equal(ko.toUsd(500), .5); assert.equal(ko.fromUsd(.5), 500); });
 test('분량이 많은 단계는 구독으로 권하지 않는다', () => { const a = q('label', { opt: { own: ['cpro'] } }); assert.ok(!a.steps.some(s => a.chatable(s))); const b = q('paper'); assert.ok(b.steps.every(s => b.chatable(s, 100)) && !b.steps.every(s => b.chatable(s, 5000))); });
 
-test('어떤 조건의 주소라도 금방 계산한다', () => { const steps = Array.from({ length: 12 }, (_, i) => ({ ...taskById.survey.steps[i % 4], kind: ['write', 'code', 'review'][i % 3], d: 4 + i % 4 })), t0 = Date.now(), l = new Quote({ models: cat.models, plans, tpl: 'general', steps, qty: 1, opt: { svcs, all: true } }).list(); assert.ok(l.length); for (const x of l) assert.equal(new Set(x.pick.map(id => M[id].svc)).size, svcs.length); assert.ok(Date.now() - t0 < 1500, String(Date.now() - t0)); });
+test('준비된 작업은 화면에서 고를 수 있는 어떤 조건에서도 0.1초보다 훨씬 빨리 찾고 계산한다', async () => {
+  const { MIXES } = await import('../web/state.js'), { readFileSync } = await import('node:fs'), own = plans.map(p => p.id), some = cat.models.filter((_, i) => i % 3 === 0).map(m => m.id); let slow = 0, at = '';
+  // 같은 기계에서 브라우저는 이보다 몇 배 느리고 휴대폰은 더 느리므로, 여기서는 한도를 0.1초의 4분의 1로 잡는다. 지금 가장 느린 것이 6ms 안팎이다.
+  for (let pass = 0; pass < 2; pass++) for (const t of TASKS) { const s = new Search(); s.setTask(t.id); for (const mix of Object.keys(MIXES)) for (const o of [[], own]) for (const models of [null, some]) { s.filter.mix = mix; s.filter.models = models; const t0 = performance.now();
+    new Quote({ models: cat.models, plans, tpl: s.tpl, steps: s.steps, qty: s.qty, minutes: s.minutes, each: s.task.each, edits: s.edits, opt: { ...s.rules(cat.models), own: o } }).near({ minP: .7 }); const d = performance.now() - t0; if (pass && d > slow) { slow = d; at = `${t.id} ${mix}`; } } }
+  assert.ok(slow < 25, `${at} ${slow.toFixed(1)}ms`);
+  const qs = readFileSync(new URL('./queries.txt', import.meta.url), 'utf8').trim().split('\n').filter(x => x[0] !== '#' && x.includes('|')).map(x => x.split('|')[0]); let find = 0;
+  for (let pass = 0; pass < 2; pass++) for (const q of qs) { const t0 = performance.now(); match(q + (pass ? ' ' : '')); const d = performance.now() - t0; if (pass) find = Math.max(find, d); }
+  assert.ok(find < 25, `찾기 ${find.toFixed(1)}ms`);
+});
+test('고유 명사를 일반 명사로 바꿔 읽고, 뜻이 여럿인 말은 건드리지 않는다', async () => {
+  const { NAMES, mentions, generalize } = await import('../web/names.js'), { readFileSync } = await import('node:fs');
+  assert.equal(generalize('삼성전자 주가 분석해줘'), '기업 주가 분석해줘'); assert.equal(generalize('해리 포터의 줄거리'), '작품의 줄거리'); assert.equal(generalize('Write a Harry Potter fanfic'), 'Write a fiction fanfic'); assert.equal(generalize('How do I install Node.js on Ubuntu?'), 'How do I install software on software?');
+  for (const x of ['고양이 키우는 법', '세부 일정 짜줘', '대전 게임 만들기', '그와 달리 나는', 'react to the news', 'a medium sized dog', '브런치 메뉴 추천', '고객 페르소나 만들기', 'express my thanks', '원피스 코디 추천']) assert.equal(generalize(x), x, x);
+  assert.equal(generalize('삼성전자 주가', n => n === '삼성전자'), '삼성전자 주가'); assert.deepEqual(mentions('c++랑 next.js 비교').map(m => m.name), ['c++', 'next.js']); assert.equal(generalize('유튜브에서 본 영상'), '유튜브에서 본 영상');
+  const kinds = NAMES.trim().split('\n').map(l => l.split('|')), seen = new Set(); for (const [id, ko, en, names] of kinds) { assert.equal(!!ko, !!en, id); for (const n of names.split(';')) { assert.ok(n && n === n.toLowerCase().trim() && !seen.has(n), `${id} ${n}`); seen.add(n); } }
+  for (const [x, id] of [['팔란티어 실적 조사', 'stock'], ['엔비디아 주가 분석', 'stock'], ['스타듀밸리 공략 알려줘', 'gameguide'], ['이순신에 대해 알려줘', 'history']]) assert.equal(match(x).task.id, id, x);
+  // 일반 명사가 든 문장의 그 말을 같은 종류의 이름으로 바꿔도 같은 작업을 찾는다. 바꾸기 전에는 모두 맞던 문장들이고, 이름을 읽지 않던 때에는 63%였다.
+  const base = readFileSync(new URL('./queries.txt', import.meta.url), 'utf8').trim().split('\n').filter(x => x[0] !== '#' && x.includes('|')).map(x => x.split('|')).map(([q, a]) => [q, a.split(',')]); for (const t of TASKS) if (!t.generic && !t.media) for (const p of [t.name[0], t.name[1], ...(t.more || [])]) base.push([p, [t.id]]);
+  let seed = 7, n = 0, ok = 0; const rnd = k => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % k;
+  for (const [q, ids] of base) for (const [, ko, en, names] of kinds) { if (!ko) continue; const han = /[가-힣]/.test(q), G = han ? ko : en, re = han ? new RegExp(`(^|\\s)${G}(?=[을를은는이가의에로와과도만]?(\\s|$))`) : new RegExp(`\\b${G}\\b`, 'i'); if (!re.test(q) || !ids.includes(match(q).task.id)) continue;
+    const pool = names.split(';').filter(x => /[가-힣]/.test(x) === han); for (let i = 0; i < 3; i++) { const v = q.replace(re, (m, a) => (han ? a || '' : '') + pool[rnd(pool.length)]); n++; ok += ids.includes(match(v).task.id); } }
+  assert.ok(n > 200 && ok / n >= .75, `${ok}/${n}`);
+});
+test('어떤 조건의 주소라도 금방 계산한다', () => { const steps = Array.from({ length: 12 }, (_, i) => ({ ...taskById.survey.steps[i % 4], kind: ['write', 'code', 'review'][i % 3], d: 4 + i % 4 })), t0 = Date.now(), l = new Quote({ models: cat.models, plans, tpl: 'general', steps, qty: 1, opt: { svcs, all: true } }).list(); assert.ok(l.length); for (const x of l) assert.equal(new Set(x.pick.map(id => M[id].svc)).size, svcs.length); assert.ok(Date.now() - t0 < 600, String(Date.now() - t0)); });
 test('이상한 기록 파일이 화면을 망가뜨리지 않는다', () => { const r = new Records(new Disk(area()), TPLS, ''); for (const outcome of ['toString', 'constructor', '__proto__', null]) assert.equal(r.merge([{ ...one('a'), outcome }]), -1); assert.equal(q('survey').byId.constructor, undefined); assert.equal(taskById.constructor, undefined); });
 test('모두의 통계는 정해진 무게를 넘지 못한다', () => { const st = taskById.survey.steps[2], m = M.sonnet, base = q('survey').success(st, m), cells = Array.from({ length: 200 }, (_, i) => ['survey', 'write', 6 + i % 2, 'sonnet', m.ver, 50, 0]); assert.ok(q('survey', { shared: { cells, calib: [] } }).success(st, m) > base * .3); });
 

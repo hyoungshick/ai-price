@@ -459,3 +459,5 @@ My sink is clogged|repair
 What to wear to a wedding|fashion
 Bedtime story about a dragon|kidsbook,shortstory,story
 Summarize this YouTube video|ytsum
+시장 조사 보고서 10쪽|research
+시장 조사 보고서 써줘|research,report

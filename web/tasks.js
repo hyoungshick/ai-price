@@ -1,5 +1,5 @@
 import { GROUPS, GENERIC, ALSO, SAYS } from './presets.js';
-import { Finder } from './find.js'; import { Judge } from './classify.js'; import { MODEL } from './model.js'; import { isMedia } from './engine.js';
+import { Finder } from './find.js'; import { generalize } from './names.js'; import { Judge } from './classify.js'; import { MODEL } from './model.js'; import { isMedia } from './engine.js';
 // 작업 템플릿과, 적은 말에서 작업과 분량을 알아내는 규칙.
 const s = (ko, en, kind, d, n, i, out, cache = 0, live = 0) => ({ label: [ko, en], kind, d, n, in: i, out, cache, live });
 const U = { week: ['주', 'weeks', 'week', '주차?', '-?weeks?', '주차'], day: ['일', 'days', 'day', '일', '-?days?'], paper: ['편', 'papers', 'paper', '편', 'papers?|articles?'], page: ['쪽', 'pages', 'page', '쪽|페이지|장', '-?pages?|pp'], doc: ['개', 'documents', 'document', '개|건|부|편', 'documents?|docs?|files?|reports?|videos?|articles?', '문서'], hour: ['시간', 'hours', 'hour', '시간', '-?hours?|hrs?|h'], slide: ['장', 'slides', 'slide', '장|쪽|페이지', '-?slides?|pages?'], mail: ['통', 'emails', 'email', '통|건|개', 'e-?mails?|replies'], screen: ['개', 'screens', 'screen', '화면|페이지|개', 'screens?|pages?', '화면'], feat: ['개', 'features', 'feature', '기능', 'features?', '기능'], item: ['건', 'items', 'item', '건|개|줄|장|부|통|명', '(?:items?|e-?mails?|comments?|records?|rows?|receipts?|invoices?|bugs?|issues?|prs?|pull requests?|contracts?|reviews?|tasks?)'], file: ['개', 'files', 'file', '파일', 'files?', '파일'], set: ['개', 'datasets', 'dataset', '개|건', 'datasets?|files?|csvs?', '데이터'], talk: ['건', 'chats', 'chat', '대화|건|명', 'chats?|conversations?|customers?', '대화'], ask: ['개', 'questions', 'question', '질문|건|개', 'questions?|queries', '질문'], topic: ['개', 'topics', 'topic', '주제|개', 'topics?|markets?', '주제'], post: ['편', 'posts', 'post', '편|개', 'posts?|articles?'], quiz: ['문항', 'questions', 'question', '문항|문제|개', 'questions?|problems?'], ep: ['화', 'chapters', 'chapter', '화|편|장', 'chapters?|episodes?'],
@@ -150,13 +150,19 @@ export function signals(text, skip = []) {
   const back = id => ((builds || writes) && TOPICAL.has(id)) || (writes && !builds && BUILDERS.has(id)) || (id === 'papertrans' && !/논문|초록|학회|저널|paper|abstract|journal/.test(t));
   // 규칙에 걸린 작업은 조금 앞세운다.
   // 글자 수, 초, 곡처럼 분량을 적은 말은 작업을 찾는 데 쓰지 않는다. '2000자'의 '자'가 다른 낱말로 읽힌다.
-  const list = finder.find(text.replace(/\d[\d,.]*\s*(?:자|글자|초|곡)(?=\s|$)/g, ' '), 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8);
+  // 사전에 없는 고유 명사는 일반 명사로 바꿔 찾는다('삼성전자 주가' -> '기업 주가').
+  const list = finder.find(generalize(text, n => finder.knows(n)).replace(/\d[\d,.]*\s*(?:자|글자|초|곡)(?=\s|$)/g, ' '), 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8);
   return { rule, list, backrule: !!rule && back(rule), explain: EXPLAIN.test(t) };
 }
 const judge = new Judge(MODEL, familyOf), ASKING = ['quickq', 'explain'], GENERAL = { ANS: 'g-ask', WR: 'g-write', READ: 'g-read', CODE: 'g-code', PLAN: 'g-plan', THINK: 'g-analyze', LOOK: 'g-look', IMG: 'image', VID: 'video' };
 // 비슷한 지난 결과가 있으면 그 단계를 쓴다. 없으면 후보들에 점수를 매겨 가장 높은 작업을 고른다.
 // skip: 사전에 없는 셈 칠 작업. by: 다른 값으로 만든 Judge. 둘 다 정확도를 재는 데만 쓴다(scripts/unknown.mjs, scripts/learn/check.mjs).
+// 같은 글을 다시 물으면 앞의 답을 돌려준다. 화면을 그릴 때마다 가까운 작업을 다시 찾지 않게 한다.
+const SEEN = new Map();
 export function match(text, log = [], skip = [], by = judge) {
+  if (log.length || skip.length || by !== judge) return find(text, log, skip, by); let m = SEEN.get(text); if (!m) { if (SEEN.size > 200) SEEN.clear(); SEEN.set(text, m = find(text, log, skip, by)); } return m;
+}
+function find(text, log, skip, by) {
   const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
   const sig = signals(text, skip), [best] = by.rank(text, sig, skip), far = best.s < NEARBY;
   const near = id => ({ task: taskById[id], near: sig.list.map(x => x.id).filter(x => x !== id).slice(0, 4) });

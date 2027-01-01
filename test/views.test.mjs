@@ -53,3 +53,9 @@ test('조합이 셋 이하이면 나머지를 보여 주지 않은 까닭을 한
   const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../web/views.js', import.meta.url), 'utf8'), i18n = readFileSync(new URL('../web/i18n.js', import.meta.url), 'utf8');
   assert.ok(src.includes("rows.length && rows.length <= FEW && !s.filter.models ? `<p class=\"sub\" id=\"only\">${this.t(rows.length === 1 ? 'only' : 'few', { n: rows.length })}</p>` : ''")); assert.ok(/const FEW = 3;/.test(src)); assert.equal(i18n.match(/ only: '/g).length, 2); assert.equal(i18n.match(/ few: '[^']*\{n\}/g).length, 2);
 });
+test('작업 목록은 고른 작업만 먼저 넣고, 전체는 따로 채운다', () => {
+  const a = fake('ko'); a.search.setTask('survey'); const v = new ListView(a), html = v.html(), sel = html.match(/<select id="tpl"[^>]*>.*?<\/select>/s)[0], all = v.taskOptions();
+  assert.match(sel, /data-fill/); assert.equal((sel.match(/<option/g) || []).length, 1); assert.match(sel, /value="survey" selected/);
+  for (const t of TASKS) assert.ok(all.includes(`value="${t.id}"`), t.id); assert.match(all, /value="survey" selected/); assert.equal((all.match(/ selected/g) || []).length, 1);
+});
+
