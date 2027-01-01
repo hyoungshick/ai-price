@@ -30,12 +30,13 @@ class View {
       const c = l.filter(m => on(m.id)).length, some = c > 0 && c < l.length, open = app.folds.get(k) ?? (some || (l.length > 2 && innerWide()));
       return `<div class="svc${open ? '' : ' folded'}" role="group" aria-label="${SERVICES[k]}"><div class="top">${this.fold(k, open, this.t('modelsOf', { s: SERVICES[k] }))}${this.check('svc-' + k, c === l.length, SERVICES[k], `data-svc="${k}"`, some)}</div><div class="kids">${l.map(m => this.check('m-' + m.id, on(m.id), short(m, l), `data-m="${m.id}" aria-label="${esc(m.name)}"`)).join('')}</div></div>`; }).join('')}</div></div>`;
   }
-  // 내 구독. 서비스마다 하나를 고른다. 후보 모델과 함께 첫 화면과 결과 화면의 같은 자리에 둔다.
+  // 내 구독. 결과를 거르지 않고 값을 바꾸는 검색 조건이므로 옆 칸이 아니라 검색창(첫 화면)과 조건 줄(결과 화면) 바로 아래에 한 줄로 둔다. 펼치면 서비스마다 하나를 고른다.
   owned() {
     const { app } = this, own = app.mine.own, by = Object.keys(SERVICES).map(k => [k, app.plans.filter(p => p.svc === k)]).filter(([, l]) => l.length); if (!by.length) return '';
     // 등급 이름만 남긴다. 한 서비스의 구독들이 함께 쓰는 앞말이나 서비스 이름을 뗀다.
     const tier = (p, l, k) => { const w = l.map(x => x.name.split(' ')); let n = 0; while (l.length > 1 && w.every(x => x.length > n + 1 && x[n] === w[0][n])) n++; return n ? p.name.split(' ').slice(n).join(' ') : p.name.startsWith(SERVICES[k] + ' ') ? p.name.slice(SERVICES[k].length + 1) : p.name; };
-    return `<div class="list plans"><div class="head"><h2>${this.t('own')}</h2></div><p class="sub">${this.t('ownNote')}</p>${by.map(([k, l]) => this.field('plan-' + k, SERVICES[k], this.select('plan-' + k, [['', this.t('noPlan')], ...l.map(p => [p.id, tier(p, l, k)])], l.find(p => own.includes(p.id))?.id || '', ''))).join('')}</div>`;
+    const mine = by.flatMap(([, l]) => l.filter(p => own.includes(p.id))), open = !!app.folds.get('own');
+    return `<div class="plans${open ? '' : ' folded'}">${this.fold('own', open, '', `${this.t('own')}: ${mine.length ? mine.map(p => p.name).join(', ') : this.t('noPlan')}`)}<div class="kids"><p class="sub">${this.t('ownNote')}</p><div class="grid">${by.map(([k, l]) => this.field('plan-' + k, SERVICES[k], this.select('plan-' + k, [['', this.t('noPlan')], ...l.map(p => [p.id, tier(p, l, k)])], l.find(p => own.includes(p.id))?.id || '', ''))).join('')}</div></div></div>`;
   }
   // 표시가 붙은 까닭. 추천은 품질 우선만 쓸 때의 비용을 함께 적는다.
   why(x, q) {
@@ -58,7 +59,7 @@ export class Frame extends View {
   foot() { return `<div>${['', 'history'].includes(this.app.page) ? `<span>${this.stamp()}</span>` : ''}<a href="#guide">${this.t('guide')}</a><a href="${REPO}">GitHub</a><a href="${REPO}/issues">${this.t('report')}</a></div>`; }
 }
 export class HomeView extends View {
-  html() { return `<div class="cols"><aside id="side">${this.owned()}${this.candidates()}</aside><div class="hero"><h1 class="logo">${this.t('title')}</h1><p class="sub">${this.t('lead')}</p>${this.form()}<div class="ex">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div></div></div>`; }
+  html() { return `<div class="cols"><aside id="side">${this.candidates()}</aside><div class="hero"><h1 class="logo">${this.t('title')}</h1><p class="sub">${this.t('lead')}</p>${this.form()}${this.owned()}<div class="ex">${EXAMPLES[this.l.i].map(x => `<button data-ex>${esc(x)}</button>`).join('')}</div></div></div>`; }
 }
 export class ListView extends View {
   // 고른 기준의 값과, 그 값을 풀어 주는 한 줄
@@ -71,7 +72,7 @@ export class ListView extends View {
   side() {
     const { app, s } = this, f = s.filter, me = app.mine, mixes = s.mixes(app.cat.models), pick = (...a) => this.select(...a), sale = [s.steps.some(x => x.cache) && 'cache', s.steps.some(x => !x.live) && 'batch'].filter(Boolean);
     const more = (key, name, set, body) => { const open = app.folds.get(key) ?? set; return `<div class="svc${open ? '' : ' folded'}"><div class="top">${this.fold(key, open, name, name)}</div><div class="kids">${body}</div></div>`; };
-    return `<aside id="side"${app.folds.get('side') ? '' : ' class="shut"'}>${this.fold('side', !!app.folds.get('side'), '', this.t('sideOpen'))}<div class="body">${this.owned()}${this.candidates()}${s.look.tab === 'plan' ? '' : `<div class="opts">
+    return `<aside id="side"${app.folds.get('side') ? '' : ' class="shut"'}>${this.fold('side', !!app.folds.get('side'), '', this.t('sideOpen'))}<div class="body">${this.candidates()}${s.look.tab === 'plan' ? '' : `<div class="opts">
 ${mixes.length ? this.field('mix', this.t('mix'), pick('mix', mixes.map(k => [k, this.t('mix_' + k)]), f.mix, START.mix)) : ''}
 ${this.field('minP', this.t('rate'), pick('minP', MIN_P.map(n => [n, n ? this.t('over', { n }) : this.t('any')]), f.minP, START.minP))}
 ${this.field('maxC', this.t('budget'), `<input id="maxC"${f.maxC ? ' class="set"' : ''} inputmode="decimal" placeholder="${this.t('any')}" value="${f.maxC ? this.l.fromUsd(f.maxC) : ''}">`)}
@@ -83,7 +84,7 @@ ${sale.length ? more('sale', this.t('sale'), !me.cache || me.batch, sale.map(k =
     const { app, s } = this, { tab, sort } = s.look, unit = s.unit, q = app.quote(), { items, exact } = q.near(s.limits), rows = tab === 'plan' ? [] : sortItems(items, sort, unit === 'run'); app.items = rows;
     const mine = app.plans.some(p => app.mine.own.includes(p.id)), note = [s.past ? this.t('past') : '', s.task.each && s.qty > 1 ? this.t('eachNote') : '', s.tpl === 'game' ? this.t('gameNote') : '', mine && tab !== 'plan' && s.steps.some(x => !q.chatable(x)) ? this.t('ownMany') : ''].filter(Boolean).join(' ');
     return `<div class="cols">${this.side()}<div><h1>${esc(s.text || s.task.name[this.l.i])}</h1>
-<div id="cond">${this.field('tpl', this.t('task'), this.tasks())}${this.field('qty', this.l.lang === 'ko' && s.task.unit[5] || this.t('amount'), `<input id="qty" inputmode="numeric" value="${this.l.num(s.qty)}">`, s.task.unit[this.l.i])}${this.field('mins', this.t(s.task.each && s.qty > 1 ? 'humanEach' : 'human'), this.select('mins', [[0, this.t('about', { t: this.l.time(s.auto) })], ...[...new Set([...MINUTES, ...(s.mins ? [s.mins] : [])])].sort((a, b) => a - b).map(m => [m, this.l.time(m)])], s.mins, 0))}${this.field('edits', this.t(s.task.each && s.qty > 1 ? 'editsEach' : 'edits'), this.select('edits', [...new Set([...EDITS, s.edits])].sort((a, b) => a - b).map(n => [n, this.t(n === 1 ? 'nTime' : 'nTimes', { n })]), s.edits, s.turns ?? s.edits))}${tab === 'plan' || unit === 'month' ? this.field('freq', this.t('monthly'), `<input id="freq" inputmode="numeric" value="${this.l.num(s.freq)}">`, this.t('times')) : ''}</div>${this.guess()}${note ? `<p class="sub">${note}</p>` : ''}
+<div id="cond">${this.field('tpl', this.t('task'), this.tasks())}${this.field('qty', this.l.lang === 'ko' && s.task.unit[5] || this.t('amount'), `<input id="qty" inputmode="numeric" value="${this.l.num(s.qty)}">`, s.task.unit[this.l.i])}${this.field('mins', this.t(s.task.each && s.qty > 1 ? 'humanEach' : 'human'), this.select('mins', [[0, this.t('about', { t: this.l.time(s.auto) })], ...[...new Set([...MINUTES, ...(s.mins ? [s.mins] : [])])].sort((a, b) => a - b).map(m => [m, this.l.time(m)])], s.mins, 0))}${this.field('edits', this.t(s.task.each && s.qty > 1 ? 'editsEach' : 'edits'), this.select('edits', [...new Set([...EDITS, s.edits])].sort((a, b) => a - b).map(n => [n, this.t(n === 1 ? 'nTime' : 'nTimes', { n })]), s.edits, s.turns ?? s.edits))}${tab === 'plan' || unit === 'month' ? this.field('freq', this.t('monthly'), `<input id="freq" inputmode="numeric" value="${this.l.num(s.freq)}">`, this.t('times')) : ''}</div>${this.owned()}${this.guess()}${note ? `<p class="sub">${note}</p>` : ''}
 <div class="tabs">${[['api', 'tabApi'], ['plan', 'tabPlan']].map(([k, n]) => `<button id="tab-${k}" data-tab="${k}" aria-pressed="${tab === k}">${this.t(n)}</button>`).join('')}</div>
 ${tab === 'plan' ? this.plans() : `<div class="row" id="bar"><span class="sub">${this.stamp()}<br>${this.t('estimate')} <a href="#guide">${this.t('estimateLink')}</a></span><span class="row"><select id="sort" aria-label="${this.t('sort')}">${options([['rec', this.t('sortRec')], ['low', this.t('sortLow')], ['top', this.t('sortTop')]], sort)}</select><select id="unit" aria-label="${this.t('show')}">${options(s.units.map(k => [k, this.unitName(k)]), unit)}</select></span></div>
 ${exact ? '' : this.short(q, items)}
