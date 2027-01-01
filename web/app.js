@@ -106,7 +106,7 @@ class App {
   file(name, type, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   csv() { this.file('ai-cost.csv', 'text/csv', this.detail.csv()); }
   json() { this.file('ai-cost.json', 'application/json', this.detail.json()); }
-  export() { this.file('taskscanner-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine, seen: this.visits.mine }, null, 1)); }
+  export() { this.file('taskmeter-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine, seen: this.visits.mine }, null, 1)); }
   pickFile() { $('file').click(); }
   async import(file) { let n = -1; try { if (file && file.size < 5e6) { const x = JSON.parse(await file.text()), a = this.records.merge(x.records), b = this.visits.merge(x.seen); n = a < 0 && b < 0 ? -1 : Math.max(0, a) + Math.max(0, b); } } catch { /* 아래에서 알린다 */ } this.message = this.locale.t(n < 0 ? 'importFail' : 'imported', { n }); this.draw(); }
   async save(b) {

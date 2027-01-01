@@ -1,4 +1,4 @@
-# Taskscanner
+# Taskmeter
 
 AI 비용 비교 | AI Cost Comparison
 
