@@ -7,7 +7,7 @@ test('비용을 손으로 셈한 값과 맞춘다', () => {
   const m = { id: 'x', svc: 'x', i: 4, o: 20, c: .2, batch: .5, long: null, ctx: 1e6, cap: { text: 9 } }, a = new Quote({ models: [m], plans: [], tpl: 'survey', steps: taskById.survey.steps, qty: 100 });
   assert.ok(Math.abs(a.parts(taskById.survey.steps[0], m).cost - 100 * (2e4 * 4 + 1500 * 20) / 1e6) < 1e-9);
   const L = { ...m, i: .1, o: .5, long: [1e5, 5, 5] }; assert.ok(Math.abs(new Quote({ models: [L], plans: [], tpl: 'x', steps: [], qty: 1 }).parts({ ...taskById.survey.steps[0], n: [1, 0], in: [2e5, 0] }, L).cost - (2e5 * .5 + 1500 * 2.5) / 1e6) < 1e-9);
-  const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .03 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .97 * .2 / 1e6) < 1e-9);
+  const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m, true); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .03 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .97 * .2 / 1e6) < 1e-9);
   // 이어지는 코딩 단계: 호출 150번이면 캐시로 읽는 몫이 한도 97%까지 오르고 추론은 1/sqrt(150)로 준다. 호출 10번이면 적어 둔 85% 그대로다. 대화나 따로 읽는 단계는 그대로 둔다.
   assert.ok(Math.abs(p.reasoning - 150 * taskById.app.steps[1].out * 3 / Math.sqrt(150)) < 1e-6);
   const b = new Quote({ models: [m], plans: [], tpl: 'bug', steps: [], qty: 1 }), f = b.parts(taskById.bug.steps[0], m); assert.ok(Math.abs(f.cached / (f.cached + f.input) - .85) < 1e-9); assert.ok(Math.abs(f.reasoning - 10 * 800 * 3 / Math.sqrt(10)) < 1e-6);
@@ -172,4 +172,13 @@ test('어림한 비용이 공개된 실측 비용과 크게 어긋나지 않는�
 test('예전 식으로 저장한 기록은 비용 보정에 쓰지 않는다', () => {
   const old = { ...rec('done', -1, ['opus', 'opus', 'opus', 'opus']), v: 1 }, now = rec('done', -1, ['opus', 'opus', 'opus', 'opus']), k = log => new Quote({ models: cat.models, plans, log, tpl: 'survey', steps: taskById.survey.steps, qty: 100 }).calib.k;
   assert.equal(k([old, old, old]), 1); assert.ok(k([now, now, now]) > 1); assert.equal(clean({ ...now, v: undefined }, new Set(TASKS.map(t => t.id))).v, 1);
+});
+
+test('실측이 있는 작업은 실측의 중앙값에 맞추고, 그 값은 실측 자료에서 다시 셈한 것과 같다', async () => {
+  const { check, modelOf } = await import('../scripts/costcheck.mjs'), { ANCHORS } = await import('../web/engine.js'), { readFileSync } = await import('node:fs'), sets = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))).sets.filter(s => !s.loose);
+  assert.deepEqual(Object.keys(ANCHORS).sort(), sets.map(s => check(s).task.id).sort());
+  for (const set of sets) { const c = check(set); assert.ok(Math.abs(ANCHORS[c.task.id] * c.median - 1) < .02, `${c.task.id} ${1 / c.median}`);
+    // 화면에 나오는 값(보정을 넣은 값)은 실측의 중앙값과 맞는다.
+    const ks = set.rows.map(r => { const m = modelOf(r), q = new Quote({ models: [m], plans: [], tpl: c.task.id, steps: c.task.steps, qty: c.task.qty, each: c.task.each }); return c.task.steps.reduce((a, st) => a + q.parts(st, m).cost, 0) / r.cost; }).sort((a, b) => a - b), mid = ks.length % 2 ? ks[(ks.length - 1) / 2] : Math.sqrt(ks[ks.length / 2 - 1] * ks[ks.length / 2]); assert.ok(Math.abs(mid - 1) < .03, `${set.id} ${mid}`); }
+  assert.equal(new Quote({ models: cat.models, plans, tpl: 'survey', steps: taskById.survey.steps, qty: 1 }).calib.k, 1);
 });

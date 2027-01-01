@@ -43,7 +43,9 @@ const SHADE = 1e-6;
 // 길게 이어지는 작업에서 캐시로 읽히는 몫의 한도. 코딩 에이전트 실측에서 90~97%였다.
 const HIT = .97;
 // 비용을 셈하는 식의 판. 식을 바꾸면 올린다. 예전 식으로 저장한 어림은 지금 어림과 견줄 수 없어 보정에 쓰지 않는다.
-export const FORMULA = 2;
+export const FORMULA = 3;
+// 공개된 실측 비용이 있는 작업은 식의 결과에 이 값을 곱해 실측의 중앙값에 맞춘다. 값은 scripts/costcheck.mjs 가 내는 실측/어림이고, 시험이 어긋남을 잡는다.
+export const ANCHORS = { bug: .766, app: .384, stock: 1.389 };
 // 기록이 없을 때 예상 범위의 폭. 공개된 실측 28건에서 실측/어림의 10%~90% 구간이 0.40~1.76배여서 0.4~2.5배로 둔다.
 const SPREAD = .9;
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
@@ -72,7 +74,7 @@ export class Quote {
   #calib() {
     const mine = this.log.filter(x => x.tpl === this.tpl && x.v === FORMULA && x.cost > 0 && x.est > 0).map(x => Math.log(Math.min(5, Math.max(.2, x.cost / x.est))));
     const c = this.shared.calib.find(x => x[0] === this.tpl), n = c ? Math.min(20, c[1]) * .5 : 0, N = mine.length + n;
-    return { k: Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(SPREAD / Math.sqrt(N + 1)) };
+    return { k: (ANCHORS[this.tpl] || 1) * Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(SPREAD / Math.sqrt(N + 1)) };
   }
   // 도구를 쓰며 같은 맥락을 이어 가는 코딩 단계에서 한 번에 이어지는 호출 수. 하나씩 따로 맡기는 일은 하나마다 새로 시작한다.
   // 호출이 이어질수록 앞 내용은 캐시에서 읽히고(새로 읽는 몫은 대략 2/호출 수), 호출마다의 추론은 짧아진다. 실측 비용과 견주어 정했다(scripts/costcheck.mjs).
