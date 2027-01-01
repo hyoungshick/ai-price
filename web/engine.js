@@ -28,14 +28,16 @@ const thinking = d => (d <= 2 ? 0 : d <= 3.5 ? .5 : d <= 5.5 ? 1.5 : 3);
 export const FIT = {
   slope: .574, // 사람이 걸리는 시간이 두 배가 될 때 성공 로짓이 줄어드는 양 (METR 실행 기록)
   half: 485, skill: 4.4, // 능력 4.4 인 모델은 사람이 485분 걸리는 일을 반쯤 해낸다. 종합 점수(ECI)가 그 무렵과 같은 Claude Opus 4.6 의 METR 실측값이다.
-  gain: { code: .22, work: .13 } // 능력 1점이 올려 주는 로짓. 지금 모델들의 Vals Index 점수에 맞춘 기울기다.
+  gain: { code: .22, work: .13 } // 능력 1점이 올려 주는 로짓. 지금 모델들의 Vals Index 점수에 맞춘 기울기다. 벤치마크 8종의 모델별 정답률로 다시 구해 보았지만(code .325, work .089) 빼 둔 과제에서 더 맞지 않아 그대로 둔다(scripts/measure.mjs).
 };
 const TOP = .99;
 // 결과를 보고 고쳐 달라고 한 번 할 때 드는 양. 일 하나를 처음 할 때에 견준 몫이다. 실제 코딩 대화에서 지시 하나에 도구를 쓰는 횟수의
 // 가운데 값 6번(arXiv 2612.09314)을, 여기서 기능 하나를 만들 때로 잡은 호출 약 40번으로 나누었다.
 export const EDIT = .15;
 // 사람이 minutes 분 걸리는 일을 능력 cap 인 모델이 해낼 비율
-export const curve = (minutes, cap, kind) => Math.min(TOP, 1 / (1 + Math.exp(-(FIT.slope * Math.log2(FIT.half / minutes) + (cap - FIT.skill) * (kind === 'code' ? FIT.gain.code : FIT.gain.work)))));
+const logit = p => Math.log(p / (1 - p)), sigmoid = x => 1 / (1 + Math.exp(-x));
+// gain 을 따로 주면 그 기울기로 셈한다(보정값을 만들 때 쓴다).
+export const curve = (minutes, cap, kind, gain = FIT.gain) => Math.min(TOP, sigmoid(FIT.slope * Math.log2(FIT.half / minutes) + (cap - FIT.skill) * (kind === 'code' ? gain.code : gain.work)));
 const load = st => 2 ** st.d;
 const DONE = { done: 1, part: .5, fail: 0 };
 // 구독에 든 모델은 추가 비용이 0원이지만 사용 한도를 쓴다. 순서를 정할 때만 API 비용의 백만분의 1을 매겨,
@@ -48,6 +50,9 @@ export const FORMULA = 4;
 // 예상 범위의 폭(로그, 80% 범위). 실측이 있는 작업과 모델은 그 값을 그대로 쓰지만 과제마다 드는 양이 달라 1.65배쯤의 폭을 둔다(만든 사람이 어림한 값).
 // 실측에서 배운 보정을 쓰는 곳은 다시 맞혀 본 오차(measured.js 의 spread)를, 견줄 실측이 없는 곳은 0.4~2.5배를 쓴다.
 const SPREAD = { known: .5, cell: MEASURED.spread.cell, frame: MEASURED.spread.frame, none: .9 };
+// 꼭 맞는 작업이 없어 일반 작업으로 어림한 때의 폭. 사전에서 작업을 하나씩 빼고 찾게 하면 그런 경우의 열에 여덟이 21배 안이고,
+// '사람이 하면'의 시간을 맞게 고르면 2.7배 안이다(scripts/unknown.mjs). guess 는 1(어림), 2(어림이지만 시간을 골랐음)이다.
+export const GUESS = { 1: Math.log(21), 2: Math.log(2.7) };
 // 도구를 쓰며 이어 가는 틀. 실측이 없는 작업은 이 틀일 때만 실측에서 배운 보정을 쓴다. 글 한 편 쓰기처럼 한두 번에 끝나는 일은 견줄 실측이 없어 계산식 그대로다.
 const span = mins => Math.log2(Math.min(MEASURED.span[1], Math.max(MEASURED.span[0], mins)) / 240);
 // 조합을 찾을 때 단계마다 들고 가는 후보 수의 한도. 단계가 많을수록 줄여, 단계를 아무리 늘려도 전체 계산량이 같은 크기에 묶인다. 다섯 단계까지는 5000이다.
@@ -65,8 +70,8 @@ export const table = list => Object.assign(Object.create(null), Object.fromEntri
 
 export class Quote {
   // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, each: 하나씩 따로 맡기는 일인지, edits: 하나마다 고쳐 달라고 할 횟수, opt: {models, svcs, all, one, max, own, batch, cache}
-  constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, each = false, edits = 0, opt = {} }) {
-    Object.assign(this, { each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes, fits_: new Map() });
+  constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, each = false, edits = 0, guess = 0, opt = {} }) {
+    Object.assign(this, { guess, each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes, fits_: new Map(), lifts_: new Map() });
     // 사람이 걸리는 시간은 글로 하는 단계들의 것이다. 매체 단계의 성공률은 시간이 아니라 모델의 품질 점수로 정한다.
     this.load = steps.reduce((a, s) => a + (isMedia(s.kind) ? 0 : load(s)), 0) || 1;
     this.opt = { models: null, svcs: [], all: false, one: false, own: [], batch: false, cache: true, max: 2, ...opt };
@@ -90,7 +95,7 @@ export class Quote {
   // 고른 조합의 근거. 단계마다의 근거 가운데 가장 약한 것을 따른다.
   basis(pick) { const order = ['known', 'cell', 'frame', 'none']; let worst = -1; this.steps.forEach((st, i) => { const m = this.byId[pick[i]]; if (m && !isMedia(st.kind)) worst = Math.max(worst, order.indexOf(this.fit(m)[2])); }); return worst < 0 ? 'none' : order[worst]; }
   // 고른 조합의 예상 범위 폭
-  width(pick) { return Math.exp(SPREAD[this.basis(pick)] * this.calib.shrink); }
+  width(pick) { return Math.exp(Math.max(SPREAD[this.basis(pick)], GUESS[this.guess] || 0) * this.calib.shrink); }
   // 도구를 쓰며 같은 맥락을 이어 가는 코딩 단계에서 한 번에 이어지는 호출 수. 하나씩 따로 맡기는 일은 하나마다 새로 시작한다.
   // 호출이 이어질수록 앞 내용은 캐시에서 읽히고(새로 읽는 몫은 대략 2/호출 수), 호출마다의 추론은 짧아진다. 실측 비용과 견주어 정했다(scripts/measure.mjs).
   loop(st, n) { return st.kind === 'code' && st.cache > 0 ? Math.max(1, this.each ? n / this.qty : n) : 1; }
@@ -105,7 +110,16 @@ export class Quote {
     return { ...t, tokens: t.input + t.cached + t.output + t.reasoning, ...c, cost: c.inputCost + c.cachedCost + c.outputCost };
   }
   // 일 전체의 성공률을 단계의 몫만큼 나눈다. 한 모델이 다 하면 단계를 어떻게 나누어도 곱이 일 전체의 성공률과 같다.
-  prior(st, m) { return isMedia(st.kind) ? take(m, st.kind) : curve(this.minutes, ability(m, st.kind), st.kind) ** (load(st) / this.load); }
+  prior(st, m) { return isMedia(st.kind) ? take(m, st.kind) : curve(this.minutes, ability(m, st.kind), st.kind) ** (load(st) / this.load * this.lift(m)); }
+  // 한 모델이 일 전체를 할 때의 성공률(계산식)
+  whole(m) { return this.steps.reduce((a, st) => (isMedia(st.kind) ? a : a * curve(this.minutes, ability(m, st.kind), st.kind) ** (load(st) / this.load)), 1); }
+  // 성공률을 실측 정답률에 맞추는 지수. 단계마다의 성공률을 이만큼 제곱하면 한 모델이 다 할 때의 곱이 맞출 값이 된다.
+  // 이 작업을 이 모델로 잰 정답률이 있으면 그 값(사람이 걸리는 시간을 바꾸면 그만큼 옮긴다), 작업에만 있으면 작업의 값과 모델의 값을 로짓에 더한다. 실측이 없는 작업은 1 이다.
+  lift(m) {
+    let r = this.lifts_.get(m.id); if (r !== undefined) return r; const cell = MEASURED.cells[this.tpl], P = this.whole(m); r = 1;
+    if (cell?.p && P > 0 && P < 1) { const k = cell.m[m.id], known = k && k[2] === m.ver && k[3] != null, to = known ? k[3] + FIT.slope * Math.log2(cell.p[1] / this.minutes) : logit(P) + cell.p[0] + (MEASURED.model[m.id]?.[2] || 0); r = Math.log(Math.min(TOP, Math.max(.002, sigmoid(to)))) / Math.log(P); }
+    this.lifts_.set(m.id, r); return r;
+  }
   // 처음에는 사람이 걸리는 시간과 능력으로 어림하고, 비슷한 단계의 기록이 쌓일수록 그 결과를 따라간다.
   success(st, m) {
     let a = 6 * this.prior(st, m), b = 6;

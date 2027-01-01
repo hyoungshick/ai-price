@@ -199,6 +199,27 @@ test('실측이 있는 작업과 모델은 실측 비용을 그대로 낸다', a
   } }
   assert.ok(n > 150, String(n)); assert.ok(Object.keys(MEASURED.cells).length >= 9);
 });
+test('실측이 있는 작업과 모델의 성공률은 잰 정답률과 같고, 다른 모델은 작업의 값만큼 옮긴다', async () => {
+  const { modelOf, build } = await import('../scripts/measure.mjs'), { readFileSync } = await import('node:fs'), data = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))); let n = 0;
+  for (const set of data.sets.filter(s => !s.loose)) { const t = taskById[set.tpl], mins = minutesOf(t, t.qty); for (const r of set.rows.filter(r => r.acc != null)) {
+    const m = { ...modelOf(r), cap: r.cap }, Q = new Quote({ models: [m], plans: [], tpl: t.id, steps: t.steps, qty: t.qty, minutes: mins, each: t.each }), p = Q.total(t.steps.map(() => m.id)).p, want = Math.min(.99, Math.max(.02, r.acc));
+    assert.ok(Math.abs(p - want) < .006, `${set.id} ${r.id} ${p} ${r.acc}`); n++;
+    // 능력 점수가 나중에 바뀌어도 잰 값은 그대로다. 사람이 걸리는 시간을 늘리면 내려간다.
+    const up = { ...m, cap: Object.fromEntries(Object.entries(m.cap).map(([k, v]) => [k, v + 2])) }; assert.ok(Math.abs(new Quote({ models: [up], plans: [], tpl: t.id, steps: t.steps, qty: t.qty, minutes: mins, each: t.each }).total(t.steps.map(() => m.id)).p - want) < .006);
+    if (want < .98) assert.ok(new Quote({ models: [m], plans: [], tpl: t.id, steps: t.steps, qty: t.qty, minutes: mins * 4, each: t.each }).total(t.steps.map(() => m.id)).p < p);
+  } }
+  assert.ok(n > 140, String(n));
+  // 잰 적 없는 모델: 계산식의 값에서 작업의 값만큼 옮긴다. 실측이 없는 작업은 계산식 그대로다.
+  const x = { id: 'x', svc: 'x', i: 1, o: 5, c: .1, batch: 1, cap: { text: 7, webdev: 7, agent: 7 } }, of = (id, mins) => new Quote({ models: [x], plans: [], tpl: id, steps: taskById[id].steps, qty: taskById[id].qty, minutes: mins, each: taskById[id].each });
+  assert.ok(of('taxres', 240).total(['x', 'x', 'x']).p < of('taxres', 240).whole(x) - .1); assert.ok(of('port', 960).lift(x) < 1); assert.equal(of('mail', 10).lift(x), 1); assert.equal(of('api', 480).lift(x), 1);
+  // 다시 맞혀 본 오차: 계산식 그대로는 평균 15%p 를 넘고, 작업의 값을 쓰면 7%p 안이다. 다른 과제의 값을 옮겨 쓰는 것은 낫지 않아 쓰지 않는다.
+  const B = build(data), mae = l => l.reduce((a, v) => a + Math.abs(v), 0) / l.length; assert.ok(mae(B.sraw) > .15); assert.ok(mae(B.sflat) < .07); assert.ok(mae(B.moved) > mae(B.asis) - .01);
+});
+test('꼭 맞는 작업이 없어 어림한 때는 예상 범위를 넓게 잡고, 시간을 고르면 줄인다', async () => {
+  const { GUESS } = await import('../web/engine.js'), t = taskById['g-write'], pick = t.steps.map(() => 'sonnet'), w = guess => new Quote({ models: cat.models, plans, tpl: t.id, guess, steps: t.steps, qty: 1, minutes: 120 }).width(pick);
+  assert.ok(Math.abs(w(1) - 21) < .01); assert.ok(Math.abs(w(2) - 2.7) < .01); assert.ok(w(0) < 2.5); assert.ok(GUESS[1] > GUESS[2]);
+  const s = new Search(); s.ask('ㅁㄴㅇㄹ 뭔가 해줘', []); assert.ok(s.none);
+});
 test('실측이 없는 작업은 도구를 쓰며 이어 가는 틀일 때만 보정하고, 잰 시간 범위 밖으로 늘리지 않는다', async () => {
   const { build } = await import('../scripts/measure.mjs'), { MEASURED } = await import('../web/measured.js'), { readFileSync } = await import('node:fs'), B = build(JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))));
   const m = cat.models.find(x => x.id === 'sonnet'), of = (id, minutes) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: 1, minutes }).fit(m);

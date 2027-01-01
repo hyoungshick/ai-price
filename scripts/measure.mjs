@@ -5,7 +5,7 @@
 //  3. 실측이 없는 작업: 도구를 쓰며 이어 가는 틀(C, C1, F, D)은 사람이 걸리는 시간에 따라 어긋나는 정도를 직선으로 맞춘 값에 b 를 더한다.
 // 2와 3이 얼마나 맞는지는 그 줄이나 그 과제를 빼고 구한 값으로 다시 맞혀 보아 잰다(--rows 로 줄마다 본다).
 import { readFileSync, writeFileSync } from 'node:fs';
-import { Quote } from '../web/engine.js';
+import { Quote, curve, ability, isMedia, FIT } from '../web/engine.js';
 import { TASKS, taskById, resized, minutesOf } from '../web/tasks.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
@@ -39,6 +39,19 @@ function line(points) { // [[x, y]] 를 지나는 직선 [x=0 에서의 높이, 
   if (points.length < 2) return [points[0][1], 0]; const mx = mean(points.map(p => p[0])), my = mean(points.map(p => p[1])), v = points.reduce((a, p) => a + (p[0] - mx) ** 2, 0);
   const s = v ? points.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / v : 0; return [my - s * mx, s];
 }
+const logit = p => { p = Math.min(.98, Math.max(.02, p)); return Math.log(p / (1 - p)); };
+// 한 모델이 일 전체를 할 때의 성공률(계산식)과, 단계의 무게를 곱해 더한 코드 단계의 능력과 그 밖의 단계의 능력
+function whole(task, mins, cap, gain) {
+  const steps = task.steps.filter(x => !isMedia(x.kind)), L = steps.reduce((a, x) => a + 2 ** x.d, 0), m = { cap }; let P = 1, xc = 0, xw = 0;
+  for (const st of steps) { const w = 2 ** st.d / L, a = ability(m, st.kind); P *= curve(mins, a, st.kind, gain) ** w; if (st.kind === 'code') xc += a * w; else xw += a * w; } return { P, xc, xw };
+}
+// 능력 1점이 올려 주는 로짓. 과제마다 모델들의 정답률이 능력에 따라 달라지는 기울기를, 코드 단계의 능력(xc)과 그 밖의 단계의 능력(xw)에 나누어 한꺼번에 구한다.
+// 과제의 높낮이는 묶음마다 평균을 빼서 없앤다.
+function gains(acc) {
+  let cc = 0, cw = 0, ww = 0, cy = 0, wy = 0;
+  for (const id of new Set(acc.map(r => r.set))) { const g = acc.filter(r => r.set === id), mc = mean(g.map(r => r.xc)), mw = mean(g.map(r => r.xw)), my = mean(g.map(r => r.ly)); for (const r of g) { const c = r.xc - mc, w = r.xw - mw, y = r.ly - my; cc += c * c; cw += c * w; ww += w * w; cy += c * y; wy += w * y; } }
+  const det = cc * ww - cw * cw; return { code: r3((cy * ww - wy * cw) / det), work: r3((wy * cc - cy * cw) / det) };
+}
 const span = mins => Math.log2(Math.min(SPAN[1], Math.max(SPAN[0], mins)) / 240);
 
 export function build(data, pull = PULL) {
@@ -50,6 +63,14 @@ export function build(data, pull = PULL) {
     for (const x in FRAMES) { const z = once(resized(rep[x], 1, s.mins), m); f[x] = [Math.log(r.cost / z.cost), r.tokens ? Math.log(r.tokens / z.tokens) : null]; }
     rows.push({ set: s.id, tpl: s.tpl, loose: !!s.loose, mins: s.mins, id: m.id, known: !!r.id, ver: r.ver, real: r.cost, est: e.cost, used: r.tokens || 0, tokens: e.tokens, y: [Math.log(r.cost / e.cost), r.tokens ? Math.log(r.tokens / e.tokens) : null], f });
   }
+  // 성공률: 정답률이 적힌 줄만 쓴다. 먼저 능력의 기울기를 구하고, 그 기울기로 셈한 성공률과 정답률의 차이(로짓)를 작업의 값과 모델의 값으로 나눈다.
+  const acc = []; for (const s of sets) for (const r of s.rows) if (r.acc != null && r.id) { const w = whole(s.task, s.mins, r.cap, { code: 0, work: 0 }); acc.push({ set: s.id, loose: !!s.loose, id: r.id, known: true, ver: r.ver, acc: r.acc, ly: logit(r.acc), xc: w.xc, xw: w.xw, cap: r.cap, mins: s.mins, task: s.task }); }
+  const gain = FIT.gain, refit = gains(acc.filter(r => !r.loose)); for (const r of acc) { r.P = whole(r.task, r.mins, r.cap, gain).P; r.y = [r.ly - logit(r.P)]; }
+  // 모델마다의 값은 넣지 않는다(SP 를 크게 두어 0 으로 당긴다). 한 줄씩 빼고 맞혀 보면 작업의 값만 쓸 때와 차이가 없다.
+  const sfit = (list, p) => additive(list, 0, p), SP = 1e9, sf = sfit(acc, SP), sone = [], sflat = [], sraw = [];
+  for (const r of acc.filter(r => !r.loose)) { const f = sfit(acc.filter(x => x !== r), 2), sig = x => 1 / (1 + Math.exp(-x)); sone.push(sig(logit(r.P) + f.a[r.set] + (f.b[r.id] || 0)) - r.acc); const g = sfit(acc.filter(x => x !== r), 1e9); sflat.push(sig(logit(r.P) + g.a[r.set]) - r.acc); sraw.push(r.P - r.acc); }
+  const spreadErr = (g, set) => { const l = acc.filter(r => r.set === set).map(r => r.ly - logit(whole(r.task, r.mins, r.cap, g).P)), m = mean(l); return l.map(x => x - m); };
+  const strictSets = [...new Set(acc.filter(r => !r.loose).map(r => r.set))], gOld = [], gNew = []; for (const id of strictSets) { gOld.push(...spreadErr({ code: .22, work: .13 }, id)); gNew.push(...spreadErr(gains(acc.filter(r => !r.loose && r.set !== id)), id)); }
   const fitAll = (list, p = pull) => [0, 1].map(k => additive(list.filter(r => r.y[k] !== null), k, p));
   // 틀의 직선: 묶음마다 모델의 값을 뺀 평균을 점 하나로 놓는다.
   const frames = (list, fit) => Object.fromEntries(Object.entries(FRAMES).map(([x, ids]) => {
@@ -66,19 +87,21 @@ export function build(data, pull = PULL) {
   }
   const cells = {};
   for (const s of sets) {
-    if (s.loose) continue; const c = cells[s.tpl] = { a: [r3(fit[0].a[s.id]), r3(fit[1].a[s.id])], m: {} };
-    for (const r of rows.filter(r => r.set === s.id && r.known)) c.m[r.id] = [r3(r.real / r.est), r3(r.used ? r.used / r.tokens : Math.exp(fit[1].a[s.id] + (fit[1].b[r.id] || 0))), r.ver];
+    if (s.loose) continue; const c = cells[s.tpl] = { a: [r3(fit[0].a[s.id]), r3(fit[1].a[s.id])], m: {} }; if (s.id in sf.a) c.p = [r3(sf.a[s.id]), s.mins];
+    for (const r of rows.filter(r => r.set === s.id && r.known)) { c.m[r.id] = [r3(r.real / r.est), r3(r.used ? r.used / r.tokens : Math.exp(fit[1].a[s.id] + (fit[1].b[r.id] || 0))), r.ver]; const a = acc.find(x => x.set === s.id && x.id === r.id); if (a) c.m[r.id].push(r3(a.ly)); }
   }
-  const model = Object.fromEntries(Object.keys(fit[0].b).sort().map(m => [m, [r3(fit[0].b[m]), r3(fit[1].b[m] || 0)]]));
+  const model = Object.fromEntries(Object.keys(fit[0].b).sort().map(m => [m, [r3(fit[0].b[m]), r3(fit[1].b[m] || 0), r3(sf.b[m] || 0)]]));
   const q80 = l => r3(quantile(l.map(Math.abs), .8));
   const of = Object.fromEntries(TASKS.filter(t => FRAMES[t.frame] && !cells[t.id]).map(t => [t.id, t.frame]));
   const MEASURED = { cells, model, of, frame: Object.fromEntries(Object.entries(fr).map(([x, l]) => [x, l.flat().map(r3)])), span: SPAN, spread: { cell: q80(one), frame: q80(gone.map(g => g.e)) } };
-  return { MEASURED, rows, fit, one, gone, plain, sets };
+  // 실측이 없는 작업에 다른 과제들의 값을 평균해 옮겨 쓰면 나아지는지: 과제를 통째로 빼고 본다.
+  const sig = x => 1 / (1 + Math.exp(-x)), moved = [], asis = []; for (const id of strictSets) { const others = strictSets.filter(x => x !== id).map(x => sf.a[x]), shift = mean(others); for (const r of acc.filter(r => r.set === id)) { moved.push(sig(logit(r.P) + shift) - r.acc); asis.push(r.P - r.acc); } }
+  return { MEASURED, rows, fit, one, gone, plain, sets, acc, sone, sflat, sraw, sfit, gOld, gNew, refit, moved, asis };
 }
 const text = M => `// scripts/measure.mjs 가 test/costs.json 에서 만든 파일. 손으로 고치지 않는다.
-// cells: 실측이 있는 작업. a 는 작업의 값 [비용, 토큰](로그), m 은 모델마다 [실측/어림 비용, 실측/어림 토큰, 잰 모델의 판].
+// cells: 실측이 있는 작업. a 는 작업의 값 [비용, 토큰](로그), p 는 [성공률의 작업 값(로짓), 잰 과제에 사람이 걸리는 분], m 은 모델마다 [실측/어림 비용, 실측/어림 토큰, 잰 모델의 판, 정답률의 로짓].
 // of: 실측은 없지만 보정하는 작업과 그 틀.
-// model: 모델이 어림보다 더 쓰는 정도 [비용, 토큰](로그). frame: 틀마다 [비용 높이, 비용 기울기, 토큰 높이, 토큰 기울기]. 높이는 사람이 240분 걸리는 일에서의 값이고 기울기는 시간이 두 배가 될 때 더하는 값이다(로그).
+// model: 모델이 어림보다 더 쓰는 정도 [비용, 토큰](로그)와 성공률의 모델 값(로짓). frame: 틀마다 [비용 높이, 비용 기울기, 토큰 높이, 토큰 기울기]. 높이는 사람이 240분 걸리는 일에서의 값이고 기울기는 시간이 두 배가 될 때 더하는 값이다(로그).
 // spread: 다시 맞혀 본 오차의 80% 범위(로그). cell 은 실측이 있는 작업, frame 은 없는 작업.
 export const MEASURED = ${JSON.stringify(M).replace(/("(?:cells|model|of|frame|span|spread)":)/g, '\n  $1').replace(/\}$/, '\n}')};
 `;
@@ -99,4 +122,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('\n모델의 값(비용 배수):', Object.entries(B.MEASURED.model).sort((a, b) => a[1][0] - b[1][0]).map(([m, v]) => `${m} ${f(Math.exp(v[0]))}`).join(', '));
   console.log('틀의 직선 [240분에서의 배수, 시간이 두 배일 때 곱]:', Object.entries(B.MEASURED.frame).map(([x, v]) => `${x} 비용 ${f(Math.exp(v[0]))}x${f(Math.exp(v[1]))} 토큰 ${f(Math.exp(v[2]))}x${f(Math.exp(v[3]))}`).join(' | '));
   console.log('범위:', JSON.stringify(B.MEASURED.spread));
+  const ae = l => `평균 오차 ${f(mean(l.map(Math.abs)) * 100, 1)}%p, 10%p 안 ${Math.round(l.filter(x => Math.abs(x) <= .1).length / l.length * 100)}%`;
+  console.log(`\n성공률(정답률이 있는 ${B.sone.length}줄). 다시 구한 능력의 기울기 code ${B.refit.code}, work ${B.refit.work} (쓰지 않음)`);
+  console.log(`  실측이 없는 작업에 다른 과제들의 값을 옮겨 쓰면: ${ae(B.moved)} | 계산식 그대로: ${ae(B.asis)}`);
+  console.log(`  계산식 그대로: ${ae(B.sraw)} | 작업의 값만, 한 줄씩 빼고: ${ae(B.sflat)} | 작업과 모델의 값, 한 줄씩 빼고: ${ae(B.sone)}`);
+  console.log(`  과제 안에서 모델들의 차이(로짓, 평균을 뺀 오차의 제곱 평균): 이전 기울기 ${f(Math.sqrt(mean(B.gOld.map(x => x * x))), 3)} | 그 과제를 빼고 구한 기울기 ${f(Math.sqrt(mean(B.gNew.map(x => x * x))), 3)}`);
+  for (const p of [.5, 1, 2, 4, 8]) { const l = []; for (const r of B.acc.filter(r => !r.loose)) { const g = B.sfit(B.acc.filter(x => x !== r), p); l.push(1 / (1 + Math.exp(-(Math.log(r.P / (1 - r.P)) + g.a[r.set] + (g.b[r.id] || 0)))) - r.acc); } console.log(`    당기는 세기 ${p}: ${ae(l)}`); }
+  console.log('  과제의 값(로짓):', Object.entries(B.sfit(B.acc, 2).a).map(([k, v]) => `${k} ${f(v)}`).join(', '));
 }
