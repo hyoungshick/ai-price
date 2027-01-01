@@ -138,3 +138,7 @@ test('묻는 말은 만드는 일이 아니라 답을 듣는 일로 본다', () 
   for (const x of ['대한민국 수도는 어디야?', '키위와 사과의 성분이 뭐야', '이 코인을 파는 사이트 주소는?', 'how many people live in Seoul?', 'what is the capital of France']) { const id = match(x).task.id; assert.ok(cost(id) < .1, x + ' ' + id); }
   for (const [x, id] of [['볼만한 영화 추천', 'media'], ['설교문 써줘', 'sermon'], ['이 단어 무슨 뜻이야', 'wordmean'], ['여자친구에게 보낼 편지', 'loveletter'], ['카페 재고 관리', 'inventory'], ['손익분기점 계산', 'finmodel']]) assert.equal(match(x).task.id, id, x);
   for (const [x, id] of [['로그인 안 되는 버그 왜 생겨?', 'bug'], ['일정 관리 앱 만들어줘', 'app']]) assert.equal(match(x).task.id, id, x); });
+test('대상과 할 일을 나누고, 뜻이 여럿인 말은 둘레를 보고 정한다', () => { const id = x => match(x).task.id;
+  for (const x of ['키위 사과 성분 알려줘', '사과 깎는 법', '버전이 몇이야', '전쟁의 원인은?']) assert.ok(['quickq', 'explain', 'g-ask', 'history', 'recipe'].includes(id(x)), x + ' ' + id(x));
+  for (const x of ['사과문 써줘', '친구에게 보낼 사과 편지', '늦어서 사과하는 메일']) assert.equal(id(x), 'apology', x);
+  assert.notEqual(id('사과 농장 홍보글'), 'apology'); assert.equal(id('신혼여행 어디로 갈까'), 'tripabroad'); assert.ok(['survey', 'papersum'].includes(id('논문 40편 요약해서 서베이 초안?'))); });
