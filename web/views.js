@@ -1,9 +1,9 @@
 // 쪽마다 HTML 을 만든다. 상태는 app 에서 읽기만 한다. 밖에서 온 글은 모두 esc 를 거친다.
-import { ability, at, calls, sortItems, EDIT, KINDS, NEAR, WORTH } from './engine.js';
+import { covers, ability, at, calls, sortItems, EDIT, KINDS, NEAR, WORTH } from './engine.js';
 import { TASKS, CORE, PRESETS, GENERICS, EXAMPLES, taskById } from './tasks.js';
 import { GROUPS } from './presets.js';
 import { MIN_P, MINUTES, EDITS, START } from './state.js';
-export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', grok: 'Grok', mistral: 'Mistral' };
+export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', perplexity: 'Perplexity', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', mistral: 'Mistral' };
 const SITES = { claude: 'https://claude.ai', chatgpt: 'https://chatgpt.com', gemini: 'https://gemini.google.com', deepseek: 'https://chat.deepseek.com', kimi: 'https://www.kimi.com', qwen: 'https://chat.qwen.ai', glm: 'https://chat.z.ai', minimax: 'https://agent.minimax.io', grok: 'https://grok.com', mistral: 'https://chat.mistral.ai' };
 export const LEVELS = [3, 5, 6.5, 7.5];
 const innerWide = () => globalThis.innerWidth > 700;
@@ -33,8 +33,8 @@ class View {
   // 내 구독. 결과를 거르지 않고 값을 바꾸는 검색 조건이므로 옆 칸이 아니라 검색창(첫 화면)과 조건 줄(결과 화면) 바로 아래에 한 줄로 둔다. 펼치면 서비스마다 하나를 고른다.
   owned() {
     const { app } = this, own = app.mine.own, by = Object.keys(SERVICES).map(k => [k, app.plans.filter(p => p.svc === k)]).filter(([, l]) => l.length); if (!by.length) return '';
-    // 등급 이름만 남긴다. 한 서비스의 구독들이 함께 쓰는 앞말이나 서비스 이름을 뗀다.
-    const tier = (p, l, k) => { const w = l.map(x => x.name.split(' ')); let n = 0; while (l.length > 1 && w.every(x => x.length > n + 1 && x[n] === w[0][n])) n++; return n ? p.name.split(' ').slice(n).join(' ') : p.name.startsWith(SERVICES[k] + ' ') ? p.name.slice(SERVICES[k].length + 1) : p.name; };
+    // 등급 이름만 남긴다. 판매가 끝난 구독(ended)은 이름을 그대로 둔다. 한 서비스의 구독들이 함께 쓰는 앞말이나 서비스 이름을 뗀다.
+    const tier = (p, all, k) => { if (p.ended) return p.name; const l = all.filter(x => !x.ended), w = l.map(x => x.name.split(' ')); let n = 0; while (l.length > 1 && w.every(x => x.length > n + 1 && x[n] === w[0][n])) n++; return n ? p.name.split(' ').slice(n).join(' ') : p.name.startsWith(SERVICES[k] + ' ') ? p.name.slice(SERVICES[k].length + 1) : p.name; };
     const mine = by.flatMap(([, l]) => l.filter(p => own.includes(p.id))), open = !!app.folds.get('own');
     return `<div class="plans${open ? '' : ' folded'}">${this.fold('own', open, '', `${this.t('own')}: ${mine.length ? mine.map(p => p.name).join(', ') : this.t('noPlan')}`)}<div class="kids"><p class="sub">${this.t('ownNote')}</p><div class="grid">${by.map(([k, l]) => this.field('plan-' + k, SERVICES[k], this.select('plan-' + k, [['', this.t('noPlan')], ...l.map(p => [p.id, tier(p, l, k)])], l.find(p => own.includes(p.id))?.id || '', ''))).join('')}</div></div></div>`;
   }
@@ -108,8 +108,8 @@ ${rows.map((x, n) => `<button class="item${this.marks(x).includes('rec') ? ' bes
     return `<div class="note" id="short" role="status">${text.filter(Boolean).map((t, i) => `<p${i ? ' class="sub"' : ''}>${t}</p>`).join('')}</div>`;
   }
   plans() {
-    const { app, s } = this, q = app.quote([]), best = q.near({ minP: s.limits.minP }).items.find(i => i.badges.includes('rec')), code = s.steps.some(x => x.kind === 'code'); if (!best) return this.empty();
-    const rows = app.plans.filter(p => (!p.code || code) && p.models.some(id => s.has(id))).map(p => { const weak = s.steps.reduce((a, x) => a * Math.max(...p.models.map(id => q.success(x, app.byId[id]))), 1) < best.p - .1, n = Math.max(1, Math.floor(p.usd / best.done.c)), many = !s.steps.every(x => q.chatable(x, Math.max(n, s.freq))); return { p, weak, many, n, now: s.freq * best.done.c > p.usd, own: app.mine.own.includes(p.id) }; }).sort((a, b) => (a.weak || a.many) - (b.weak || b.many) || a.p.usd - b.p.usd);
+    const { app, s } = this, q = app.quote([]), best = q.near({ minP: s.limits.minP }).items.find(i => i.badges.includes('rec')), own = p => app.mine.own.includes(p.id); if (!best) return this.empty();
+    const rows = app.plans.filter(p => (!p.ended || own(p)) && (p.code ? s.steps.some(x => covers(p, x)) : s.steps.every(x => covers(p, x))) && p.models.some(id => s.has(id))).map(p => { const weak = s.steps.reduce((a, x) => a * Math.max(...p.models.map(id => q.success(x, app.byId[id]))), 1) < best.p - .1, n = Math.max(1, Math.floor(p.usd / best.done.c)), many = !s.steps.every(x => q.chatable(x, Math.max(n, s.freq))); return { p, weak, many, n, now: s.freq * best.done.c > p.usd, own: own(p) }; }).sort((a, b) => (a.weak || a.many) - (b.weak || b.many) || a.p.usd - b.p.usd);
     return `<table class="stack"><thead><tr><th>${this.t('plan')}</th><th>${this.t('planModels')}</th><th>${this.t('planVs')}</th><th class="r">${this.t('planPrice')}</th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="${this.t('plan')}"><span>${r.p.name}${r.own ? ` <span class="badge">${this.t('using')}</span>` : ''}</span></td><td data-l="${this.t('planModels')}">${r.p.models.map(id => esc(app.byId[id].name)).join(', ')}</td><td data-l="${this.t('planVs')}">${r.weak ? this.t('planWeak') : r.many ? this.t('planMany') : r.now ? `<b>${this.t('planNow', { c: this.l.money(s.freq * best.done.c) })}</b>` : r.n < 2 ? this.t('planNot') : this.t('planFrom', { n: this.l.num(r.n) })}</td><td class="r num" data-l="${this.t('planPrice')}">${this.l.money(r.p.usd)}</td></tr>`).join('')}</tbody></table><p class="sub">${this.t('planNote')} ${this.t('stampPlans', { d: this.l.day(app.planDate) })}</p>`;
   }
 }

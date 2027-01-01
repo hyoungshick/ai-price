@@ -1,4 +1,4 @@
-{ "checked": "2026-12-31", "plans": [
+{ "checked": "2027-01-01", "plans": [
  { "id": "go", "svc": "chatgpt", "name": "ChatGPT Go", "usd": 8, "models": ["luna"] },
  { "id": "plus", "svc": "chatgpt", "name": "ChatGPT Plus", "usd": 20, "models": ["astra", "sol"] },
  { "id": "gpro", "svc": "chatgpt", "name": "ChatGPT Pro", "usd": 100, "models": ["astra", "sol"] },
@@ -8,5 +8,15 @@
  { "id": "aipro", "svc": "gemini", "name": "Google AI Pro", "usd": 19.99, "models": ["helium", "neon"] },
  { "id": "aiultra", "svc": "gemini", "name": "Google AI Ultra", "usd": 99.99, "models": ["helium", "neon", "carbon"] },
  { "id": "kplus", "svc": "kimi", "name": "Kimi Plus", "usd": 19, "models": ["kimi"] },
- { "id": "glmlite", "svc": "glm", "name": "GLM Coding Lite", "usd": 18, "models": ["glmflash"], "code": true }
+ { "id": "glmlite", "svc": "glm", "name": "GLM Coding Lite", "usd": 18, "models": ["glmflash"], "code": true },
+ { "id": "xplus", "svc": "grok", "name": "X Subscription Plus", "usd": 8, "models": ["grok"] },
+ { "id": "xpremium", "svc": "grok", "name": "X Subscription Premium", "usd": 30, "models": ["grok"] },
+ { "id": "xsuper", "svc": "grok", "name": "X Subscription Super", "usd": 100, "models": ["grok"] },
+ { "id": "xultra", "svc": "grok", "name": "X Subscription Ultra", "usd": 200, "models": ["grok"] },
+ { "id": "supergrok", "svc": "grok", "name": "SuperGrok", "usd": 30, "models": ["grok"], "ended": true },
+ { "id": "sgheavy", "svc": "grok", "name": "SuperGrok Heavy", "usd": 300, "models": ["grok"], "ended": true },
+ { "id": "vpro", "svc": "mistral", "name": "Mistral Vibe Pro", "usd": 14.99, "models": ["mistral"] },
+ { "id": "vmax", "svc": "mistral", "name": "Mistral Vibe Max", "usd": 74.99, "models": ["mistral"] },
+ { "id": "ppro", "svc": "perplexity", "name": "Perplexity Pro", "usd": 20, "models": ["sol", "sonnet", "neon", "helium", "grok"], "code": false },
+ { "id": "pmax", "svc": "perplexity", "name": "Perplexity Max", "usd": 200, "models": ["astra", "sol", "fable", "opus", "sonnet", "neon", "helium", "grok"], "code": false }
 ] }

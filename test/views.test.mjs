@@ -37,3 +37,6 @@ test('내 구독은 옆 칸이 아니라 검색창과 조건 줄 바로 아래�
     a.mine.own = []; assert.match(new HomeView(a).html(), new RegExp(`aria-expanded="false">[^<]*: ${lang === 'ko' ? '없음' : 'None'}<`)); }
 });
 test('잘 모르는 일이면 걸리는 시간을 고치라고 알린다', () => { for (const [lang, word] of [['ko', '사람이 하면'], ['en', 'Human time']]) { const a = fake(lang); a.search.ask('qwzx plugh', []); assert.ok(a.search.none); const h = new ListView(a).html(), g = h.slice(h.indexOf('id="guess"')); assert.ok(g.slice(0, 400).includes(word), lang); } });
+test('판매가 끝난 구독은 내 구독에서만 고르고, 요금제 비교에는 쓰는 사람에게만 나온다', () => { const a = fake('ko'); a.search.setTask('mail'); a.search.look = { ...a.search.look, tab: 'plan' };
+  const h = new ListView(a).html(), body = x => x.slice(x.indexOf('<tbody>')); assert.match(h, /<option value="supergrok">SuperGrok<\/option>/); assert.match(h, /<option value="xpremium">Premium<\/option>/); assert.ok(!body(h).includes('SuperGrok')); assert.ok(body(h).includes('X Subscription Premium')); assert.ok(body(h).includes('Perplexity Pro'));
+  a.mine.own = ['supergrok']; assert.ok(body(new ListView(a).html()).includes('SuperGrok')); a.search.setTask('app'); assert.ok(!body(new ListView(a).html()).includes('Perplexity')); });

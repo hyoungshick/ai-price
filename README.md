@@ -26,7 +26,7 @@ Describe a task and see which AI can do it, and for how much. Free, no sign-in, 
 
 - 같은 계열의 새 버전은 저절로 바뀝니다. 새 계열은 `scripts/families.mjs`에 한 줄을 더합니다. 아직 다루지 않는 상위 모델은 Actions 실행 요약에 나옵니다.
 - 가격이 한 번에 5배 넘게 달라지거나 사라지면 이전 값을 지키고 이슈로 알립니다. 자료를 받지 못하면 아무것도 바꾸지 않습니다.
-- 구독 요금은 공개된 자료원이 없어 `web/plans.json`을 직접 고칩니다.
+- 구독 요금은 공개된 자료원이 없어 `web/plans.json`을 직접 고칩니다. `code`가 true면 코딩에만, false면 코딩이 아닌 일에만 쓰는 구독이고, `ended`는 새로 가입할 수 없어 이미 쓰는 사람만 고르는 구독입니다.
 
 ## 저장하는 것
 
