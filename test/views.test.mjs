@@ -28,3 +28,9 @@ test('어떤 작업이든 추천, 품질 우선, 가성비가 화면에 나오�
   const a = fake('ko'), T = a.locale; for (const own of [[], sub.plans.map(p => p.id)]) { a.mine.own = own; for (const t of TASKS) { a.search.setTask(t.id); const html = new ListView(a).html(); for (const b of ['rec', 'top', 'low']) assert.match(html, new RegExp(`<span class="badge[^"]*">${T.t(b)}</span>`), t.id + b);
     if (CORE.includes(t)) for (const x of a.items.filter(x => x.badges.length)) { a.search.pick = [...x.pick]; const head = new DetailView(a).html().match(/<h1[^>]*>(.*?)<\/h1>/)[1]; for (const b of ['rec', 'top', 'low']) assert.equal(head.includes(`>${T.t(b)}</span>`), x.badges.includes(b), t.id + b); } } }
 });
+test('내 구독은 첫 화면과 결과 화면의 같은 자리에서 서비스마다 하나를 고른다', () => {
+  for (const lang of ['ko', 'en']) { const a = fake(lang); a.mine.own = ['cmax']; a.search.setTask('mail');
+    for (const V of [HomeView, ListView]) { const h = new V(a).html(), side = h.slice(h.indexOf('id="side"')); assert.ok(side.indexOf('id="plan-claude"') > 0 && side.indexOf('id="plan-claude"') < side.indexOf('id="every"'), V.name);
+      for (const k of new Set(sub.plans.map(p => p.svc))) assert.match(h, new RegExp(`<select id="plan-${k}"`), k); assert.match(h, /<option value="cmax" selected>Max<\/option>/); assert.match(h, /<option value="aiultra">Ultra<\/option>/); assert.match(h, /<option value="glmlite">Coding Lite<\/option>/); assert.equal(h.split('id="plan-claude"').length, 2); } }
+});
+test('잘 모르는 일이면 걸리는 시간을 고치라고 알린다', () => { for (const [lang, word] of [['ko', '사람이 하면'], ['en', 'Human time']]) { const a = fake(lang); a.search.ask('qwzx plugh', []); assert.ok(a.search.none); const h = new ListView(a).html(), g = h.slice(h.indexOf('id="guess"')); assert.ok(g.slice(0, 400).includes(word), lang); } });

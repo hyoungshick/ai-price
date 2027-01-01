@@ -58,11 +58,18 @@ const FRAMES = {
 };
 // 분량이 쌓여 하나의 결과물이 되는 단위. 나머지는 하나씩 따로 맡긴다.
 const PILE = new Set(['page', 'day', 'quiz']);
-const build = (row, group) => {
-  const [id, frame, min, unit, qty, ko, en, more = ''] = row.split('|'), mins = +min, [base, steps] = FRAMES[frame], u = unit || 'item', pile = PILE.has(u), k = mins / base, top = Math.min(7.5, Math.max(1.5, 3.4 + .63 * Math.log2(mins / 10)));
-  // 한 번에 주고받는 양은 네 배까지만 늘리고, 그보다 긴 일은 나누어 여러 번 부른다.
-  const size = x => Math.round(x * Math.min(4, Math.max(.3, k ** .6)) / 10) * 10, turns = Math.max(1, Math.ceil(k ** .8 / 4 - .05));
-  return { ...T(id, ko, en, u, +qty || 1, steps.map(x => { const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n * turns, once = pile && x.once; return s(...L[x.l], x.kind, Math.min(7.5, Math.max(1, +(top + x.d).toFixed(1))), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); })), time: [0, mins], each: !pile, group, more: more.split(';').filter(Boolean) };
+// 틀 하나를 사람이 mins 분 걸리는 일의 단계로 만든다. 한 번에 주고받는 양은 네 배까지만 늘리고, 그보다 긴 일은 나누어 여러 번 부른다.
+const SIZE = r => Math.min(4, Math.max(.3, r ** .6)), TURNS = r => Math.max(1, Math.ceil(r ** .8 / 4 - .05)), LEVEL = d => Math.min(7.5, Math.max(1, +d.toFixed(1))), tens = x => Math.round(x / 10) * 10;
+const frame = (key, mins, pile) => {
+  const [base, steps] = FRAMES[key], k = mins / base, top = Math.min(7.5, Math.max(1.5, 3.4 + .63 * Math.log2(mins / 10))), size = x => tens(x * SIZE(k));
+  return steps.map(x => { const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n * TURNS(k), once = pile && x.once; return s(...L[x.l], x.kind, LEVEL(top + x.d), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); });
+};
+export const build = (row, group) => { const [id, key, min, unit, qty, ko, en, more = ''] = row.split('|'), u = unit || 'item', pile = PILE.has(u); return { ...T(id, ko, en, u, +qty || 1, frame(key, +min, pile)), time: [0, +min], each: !pile, group, more: more.split(';').filter(Boolean), frame: key }; };
+// 사람이 걸리는 시간을 mins 로 고쳤을 때의 단계. 일이 길어지면 성공률만 떨어지는 것이 아니라 시킬 양도 늘어난다.
+// 틀로 만든 작업은 그 시간으로 다시 만들고, 단계를 손으로 적은 작업은 틀과 같은 비율로 늘리거나 줄인다.
+export const resized = (t, qty, mins) => {
+  const r = mins / minutesOf(t, qty); if (!(r > 0) || Math.abs(r - 1) < .01) return t.steps; if (t.frame) return frame(t.frame, t.time[1] * r, !t.each);
+  return t.steps.map(x => { const code = x.kind === 'code', k = code ? r ** .8 : TURNS(r), size = v => (code ? v : tens(v * SIZE(r))); return { ...x, d: LEVEL(x.d + .63 * Math.log2(r)), n: x.n.map(v => v * k), in: x.in.map(size), out: size(x.out) }; });
 };
 const rows = t => t.trim().split('\n');
 export const PRESETS = GROUPS.flatMap(([ko, en, t]) => rows(t).map(x => build(x, [ko, en]))), GENERICS = rows(GENERIC).map(x => ({ ...build(x, null), generic: true }));
@@ -106,11 +113,12 @@ const says = id => [ALSO[id], SAYS[id]].filter(Boolean).join(';').split(';').fil
 const finder = new Finder([...CORE.filter(t => t.id !== 'general'), ...PRESETS].map(t => [t.id, [...t.name, ...(t.more || []), ...says(t.id)]]));
 // 이보다 가까우면 그 작업으로 보고, 못 미치면 일의 성격만 고른다. SURE 를 넘으면 다른 후보를 보여 주지 않는다.
 export const NEARBY = .3, SURE = .62;
-export function match(text, log = []) {
+// skip: 사전에 없는 셈 칠 작업. 없는 일을 적었을 때의 오차를 재는 데만 쓴다(scripts/unknown.mjs).
+export function match(text, log = [], skip = []) {
   const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
-  const t = String(text).toLowerCase(), rule = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0]; if (rule === 'none') return { task: taskById.general, unsupported: true, near: [] };
+  const t = String(text).toLowerCase(), hit = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0], rule = skip.includes(hit) ? undefined : hit; if (rule === 'none') return { task: taskById.general, unsupported: true, near: [] };
   // 규칙에 걸린 작업은 조금 앞세운다.
-  const many = rule === 'survey' && amount(t, U.paper) >= 20, l = finder.find(text, 8).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s), first = l[0], near = l.map(x => x.id);
+  const many = rule === 'survey' && amount(t, U.paper) >= 20, l = finder.find(text, 8 + skip.length).filter(x => !skip.includes(x.id)).slice(0, 8).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s), first = l[0], near = l.map(x => x.id);
   if (first && first.s >= NEARBY) return { task: taskById[first.id], near: near.slice(1, 5), sure: first.s >= SURE };
   if (rule) return { task: taskById[rule], near: near.filter(x => x !== rule).slice(0, 4) };
   return { task: taskById[nature(text)] || taskById.general, none: true, near: near.slice(0, 4) };

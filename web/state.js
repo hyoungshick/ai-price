@@ -1,6 +1,6 @@
 // 무엇을 어떤 조건으로 비교하는지. 주소에 그대로 담겨 새로고침, 뒤로 가기, 링크 보내기가 모두 된다.
 import { KINDS, clean } from './engine.js';
-import { TASKS, taskById, match, amount, minutesOf } from './tasks.js';
+import { TASKS, taskById, match, amount, minutesOf, resized } from './tasks.js';
 export const PAGES = ['', 'list', 'detail', 'prices', 'guide', 'history'];
 export const MIN_P = [0, 50, 60, 70, 80, 90];
 // 목록을 보는 방법. 첫 값이 기본이다.
@@ -25,9 +25,13 @@ export class Search {
   get edits() { return this.turns ?? editsFor(this.minutes); }
   get freq() { return this.often || this.usual; }
   set freq(n) { this.often = n; }
-  // 사람이 하면 걸리는 시간(분). 단계나 난이도를 고치면 그만큼 늘거나 준다. mins 는 직접 고른 값이다.
-  get auto() { const sum = l => l.reduce((a, s) => a + 2 ** s.d, 0); return minutesOf(this.task, this.qty) * (sum(this.steps) || 1) / sum(this.task.steps); }
+  // 사람이 하면 걸리는 시간(분). mins 는 직접 고른 값이고, 0 이면 작업에 적어 둔 시간이다. 단계나 난이도를 직접 고치면 그만큼 늘거나 준다.
+  get auto() { const base = minutesOf(this.task, this.qty), sum = l => l.reduce((a, s) => a + 2 ** s.d, 0); return this.own && !this.mins ? base * (sum(this.steps) || 1) / sum(this.task.steps) : base; }
   get minutes() { return this.mins || this.auto; }
+  // 시간이나 분량을 바꾸면 단계의 양을 다시 맞춘다. 단계를 직접 고친 뒤에는 고친 값을 그대로 둔다.
+  refit() { if (!this.own) this.steps = (this.mins ? resized(this.task, this.qty, this.mins) : this.task.steps).map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); }
+  setMins(m) { this.mins = m; this.refit(); }
+  setQty(n) { this.qty = n; this.refit(); }
   get task() { return taskById[this.tpl]; }
   // 후보 모델. null 은 전체이고, 빈 목록은 하나도 고르지 않은 것이다.
   has(id) { return !this.filter.models || this.filter.models.includes(id); }
@@ -43,7 +47,7 @@ export class Search {
   // 결과를 거르는 조건. 목록, 자세히 보기, 기본 조합이 모두 이것을 쓴다.
   get limits() { return { minP: this.filter.minP / 100, maxC: this.filter.maxC || Infinity }; }
   rules(models) { const { mix, ...f } = this.filter; return { ...f, ...MIXES[mix], svcs: f.models || mix === 'every' ? this.svcs(models) : [] }; }
-  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.steps = this.task.steps.map(({ label, ...s }, key) => ({ ...structuredClone(s), key, name: '' })); this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.mins = 0; this.turns = null; this.own = this.past = this.none = this.unsupported = false; }
+  setTask(id, qty = 0) { this.tpl = TPLS.has(id) ? id : 'general'; this.qty = qty || amount(this.text, this.task.unit) || this.task.qty; this.pick = null; this.mins = 0; this.turns = null; this.own = this.past = this.none = this.unsupported = false; this.refit(); }
   ask(text, log) { this.text = text.trim().slice(0, 200); const m = match(this.text, log); if (m.past) { this.reuse(m.past, amount(this.text, taskById[m.past.tpl].unit)); this.pick = null; } else { this.setTask(m.task.id); this.none = !!m.none; this.unsupported = !!m.unsupported; } }
   reuse(x, qty = 0) { this.tpl = x.tpl; this.qty = qty || x.qty; this.steps = x.steps.map(({ model, ver, ...s }) => structuredClone(s)); this.pick = x.steps.map(s => s.model); this.mins = 0; this.turns = null; this.own = this.past = true; this.none = this.unsupported = false; }
   toHash(page) {
@@ -58,7 +62,7 @@ export class Search {
     const ids = models.map(m => m.id), [name, query = ''] = hash.replace(/^#/, '').split(/\?(.*)/s), page = PAGES.includes(name) ? name : ''; if (!['list', 'detail'].includes(page)) return page;
     const p = new URLSearchParams(query); if (!TPLS.has(p.get('t'))) return this.text ? page : '';
     const n = (k, a, b, d) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? limit(v, a, b) : d; };
-    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.often = Math.round(n('f', 1, 1e6, 0)); this.mins = n('h', 1, 1e5, 0); this.turns = p.has('r') ? Math.round(n('r', 0, 99, 0)) : null; this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
+    this.text = (p.get('q') || '').slice(0, 200); this.setTask(p.get('t'), Math.round(n('n', 1, 1e9, 0))); this.often = Math.round(n('f', 1, 1e6, 0)); this.setMins(n('h', 1, 1e5, 0)); this.turns = p.has('r') ? Math.round(n('r', 0, 99, 0)) : null; this.none = p.has('g'); this.unsupported = p.has('x'); for (const k in LOOKS) this.look[k] = LOOKS[k].includes(p.get(k)) ? p.get(k) : LOOK[k];
     const minP = n('p', 0, 90, START.minP);
     const k = ids.filter(x => (p.get('k') || '').split('.').includes(x)); this.filter = { models: k.length && k.length < ids.length ? k : null, mix: Object.hasOwn(MIXES, p.get('mix')) ? p.get('mix') : START.mix, minP: MIN_P.includes(minP) ? minP : START.minP, maxC: n('c', 0, 1e9, 0) }; if (this.filter.mix === 'every' && this.svcs(models).length < 2) this.filter.mix = START.mix;
     if (p.has('e')) { let e = null; try { e = JSON.parse(p.get('e')).map(([key, name, k, d, n0, n1, i0, i1, out, cache, live]) => ({ key, name, kind: KINDS[k], d, n: [n0, n1], in: [i0, i1], out, cache, live })); } catch { /* 망가진 주소면 기본 단계를 쓴다 */ } const c = e && clean({ outcome: 'done', steps: e }, TPLS); if (c) { this.steps = c.steps.map(({ model, ver, ...s }) => s); this.own = true; } }
