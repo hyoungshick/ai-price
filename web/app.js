@@ -136,5 +136,7 @@ async function start() {
   let stale = false; const load = async (u, ok) => { try { const x = await get(u, ok); disk.set(u, x); return x; } catch (e) { console.error(e); const old = disk.get(u); stale = true; return old && ok(old) ? old : null; } };
   const [catalog, plans] = await Promise.all([load('catalog.json', sound), load('plans.json', p => Array.isArray(p?.plans))]);
   if (!catalog) { $('main').textContent = TEXT[browserLang].loadFail; return; } window.app = new App(catalog, plans || { plans: [], checked: catalog.checked.slice(0, 10) }, disk, stale);
+  // 첫 화면에서는 바로 적을 수 있게 한다. 휴대폰은 자판이 화면을 가리므로 두지 않는다.
+  if (!window.app.page && matchMedia('(hover:hover) and (pointer:fine)').matches) $('q').focus({ preventScroll: true });
 }
 start();
