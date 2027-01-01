@@ -114,17 +114,18 @@ export class Quote {
     }
     const { all, svcs } = this.opt, need = all ? svcs : [], max = this.opt.max && Math.max(this.opt.max, need.length); if (need.length > this.steps.length) return [];
     const track = max ? [...new Set(this.allowed.map(m => m.svc))] : need, bitOf = v => (track.includes(v) ? 1 << track.indexOf(v) : 0), must = need.reduce((a, v) => a | bitOf(v), 0), count = x => { let n = 0; for (; x; x &= x - 1) n++; return n; };
-    let F = new Map([[0, [{ c: 0, u: 0, p: 1, q: 1, r: 0, pick: [] }]]]);
+    // 고른 길은 앞 상태를 가리키는 고리로 이어 두고 끝에서 한 번만 편다. 남은 단계로는 꼭 써야 할 서비스를 다 채울 수 없는 상태는 그 자리에서 버린다.
+    let F = new Map([[0, [{ c: 0, u: 0, p: 1, q: 1, r: 0, prev: null, id: '' }]]]), left = this.steps.length;
     for (const st of this.steps) {
-      const groups = new Map(), next = new Map();
+      const groups = new Map(), next = new Map(); left--;
       for (const m of this.allowed) { const bit = bitOf(m.svc), o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
       for (const [bit, l] of groups) groups.set(bit, pareto(l));
-      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, u: f.u + o.u, p: f.p * o.p, q: f.q * o.q, r: f.r + o.r, pick: [...f.pick, o.id] }); next.set(k, l); }
+      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if ((max && count(k) > max) || count(must & ~k) > left) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, u: f.u + o.u, p: f.p * o.p, q: f.q * o.q, r: f.r + o.r, prev: f, id: o.id }); next.set(k, l); }
       // 어떤 조건이 들어와도 일의 양이 정해진 한도를 넘지 않게 전체 몫을 나눠 갖는다.
       const cap = Math.max(4, Math.min(600, Math.floor(5000 / next.size)));
       F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > cap) { const g = l.length / cap; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
     }
-    return pareto([...F].filter(([k]) => (k & must) === must).flatMap(([, l]) => l));
+    return pareto([...F].filter(([k]) => (k & must) === must).flatMap(([, l]) => l)).map(({ prev, id, ...f }) => { const pick = [id]; for (let x = prev; x && x.prev; x = x.prev) pick.push(x.id); return { ...f, pick: pick.reverse() }; });
   }
   // 화면에 보이는 %로 견주어 성공률이 가장 높은 것 가운데 가장 싼 조합
   best(F = this.frontier()) { const peak = pct(F[F.length - 1]); return least(F.filter(f => pct(f) === peak), f => f.u); }

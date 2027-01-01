@@ -1,5 +1,5 @@
 {
- "checked": "2027-01-01T12:48:20.702Z",
+ "checked": "2027-01-01T13:07:15.573Z",
  "boards": {
   "text": "2026-12-28",
   "webdev": "2026-12-29",
@@ -210,24 +210,6 @@
    "est": false
   },
   {
-   "id": "hydrogen",
-   "svc": "gemini",
-   "name": "Gemini 4 Hydrogen",
-   "ver": "4",
-   "i": 1.5,
-   "o": 7.5,
-   "c": 0.075,
-   "batch": 0.5,
-   "ctx": 1048576,
-   "long": null,
-   "cap": {
-    "text": 7.5,
-    "webdev": 6.5,
-    "agent": 7.1
-   },
-   "est": false
-  },
-  {
    "id": "helium",
    "svc": "gemini",
    "name": "Gemini Helium",
@@ -244,30 +226,6 @@
     "agent": 7.5
    },
    "est": false
-  },
-  {
-   "id": "gflash",
-   "svc": "gemini",
-   "name": "Gemini 3.8 Flash",
-   "ver": "3.8",
-   "i": 1.5,
-   "o": 7.5,
-   "c": 0.15,
-   "batch": 0.5,
-   "ctx": 1048576,
-   "long": null,
-   "cap": {
-    "text": 7.2,
-    "webdev": 4,
-    "agent": 4.3
-   },
-   "est": false,
-   "was": {
-    "name": "Gemini 3.8 Flash",
-    "i": 0.75,
-    "o": 3.75,
-    "date": "2027-01-01"
-   }
   },
   {
    "id": "dsflash",
@@ -488,6 +446,78 @@
    "est": false
   },
   {
+   "id": "mistralflash",
+   "svc": "mistral",
+   "name": "Mistral 5 Flash",
+   "ver": "5",
+   "i": 0.21,
+   "o": 0.6,
+   "c": 0.025,
+   "batch": 0.5,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 3.6,
+    "webdev": 5.6,
+    "agent": 5.1
+   },
+   "est": false
+  },
+  {
+   "id": "wonder",
+   "svc": "meta",
+   "name": "Muse Wonder 1.0",
+   "ver": "1.0",
+   "i": 4,
+   "o": 20,
+   "c": 0.2,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 7.3,
+    "webdev": 5.3,
+    "agent": 4.5
+   },
+   "est": false
+  },
+  {
+   "id": "spark",
+   "svc": "meta",
+   "name": "Muse Spark 1.3",
+   "ver": "1.3",
+   "i": 1.25,
+   "o": 4.25,
+   "c": 0.15,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 6.9,
+    "webdev": 5.5,
+    "agent": 4.4
+   },
+   "est": false
+  },
+  {
+   "id": "ember",
+   "svc": "meta",
+   "name": "Muse Ember 1.1",
+   "ver": "1.1",
+   "i": 0.07,
+   "o": 0.35,
+   "c": 0.002,
+   "batch": 1,
+   "ctx": 1048576,
+   "long": null,
+   "cap": {
+    "text": 5.9,
+    "webdev": 5.6,
+    "agent": 4.1
+   },
+   "est": true
+  },
+  {
    "id": "gptimage",
    "svc": "chatgpt",
    "media": "image",
@@ -551,23 +581,29 @@
    "id": "qwenimage",
    "svc": "qwen",
    "media": "image",
-   "name": "Qwen-Image 3.0",
-   "ver": "3.0",
-   "u": 0.03,
+   "name": "Qwen-Image 3.5",
+   "ver": "3.5",
+   "u": 0.012,
+   "resale": true,
    "cap": {
-    "image": 4.9
+    "image": 7.7
    },
-   "est": true
+   "est": false,
+   "was": {
+    "name": "Qwen-Image 3.0",
+    "u": 0.03,
+    "date": "2027-01-01"
+   }
   },
   {
-   "id": "flux",
-   "svc": "bfl",
+   "id": "maiimage",
+   "svc": "microsoft",
    "media": "image",
-   "name": "FLUX.2 Pro",
-   "ver": "2",
-   "u": 0.03,
+   "name": "MAI-Image 2.7",
+   "ver": "2.7",
+   "u": 0.0357,
    "cap": {
-    "image": 3.1
+    "image": 8.6
    },
    "est": false
   },
@@ -577,11 +613,17 @@
    "media": "video",
    "name": "Muse Video 2",
    "ver": "2",
-   "u": 0.04,
+   "u": 0.08,
+   "resale": true,
    "cap": {
     "video": 10
    },
-   "est": false
+   "est": false,
+   "was": {
+    "name": "Muse Video 2",
+    "u": 0.04,
+    "date": "2027-01-01"
+   }
   },
   {
    "id": "seedance",
@@ -602,6 +644,7 @@
    "name": "Kling 4",
    "ver": "4",
    "u": 0.157,
+   "resale": true,
    "cap": {
     "video": 7.4
    },
@@ -644,37 +687,16 @@
    "est": false
   },
   {
-   "id": "veo",
+   "id": "omni",
    "svc": "gemini",
    "media": "video",
-   "name": "Veo 3.1",
-   "ver": "3.1",
-   "u": 0.4,
+   "name": "Gemini Omni 1.2 Flash",
+   "ver": "1.2",
+   "u": 0.0819,
+   "resale": true,
    "cap": {
-    "video": 3.8
+    "video": 8.2
    },
-   "est": false
-  },
-  {
-   "id": "veofast",
-   "svc": "gemini",
-   "media": "video",
-   "name": "Veo 3.1 Fast",
-   "ver": "3.1",
-   "u": 0.1,
-   "cap": {
-    "video": 3.7
-   },
-   "est": false
-  },
-  {
-   "id": "eleven",
-   "svc": "elevenlabs",
-   "media": "speech",
-   "name": "Eleven v4",
-   "ver": "4",
-   "u": 0.00008,
-   "cap": {},
    "est": false
   },
   {
