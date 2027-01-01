@@ -1,0 +1,98 @@
+# 소재와 하는 일이 엇갈리는 말. 적은 말|알맞은 작업들
+강아지 산책 대행 앱 소개 글 쓰기|applisting,adcopy,blog,detailpage,landing,g-write
+고양이 카페 창업 사업계획서|bizplan
+반려견 호텔 예약 사이트 만들기|web,app,shop,g-code
+텃밭 가꾸기 블로그 글 써줘|blog,sns
+요리 레시피 공유 앱 개발|app,mobile,g-code
+다이어트 식단 관리 앱 만들기|app,mobile,g-code
+결혼식장 비교 엑셀 표 만들기|table,excelwork,wedding
+육아 휴직 신청 메일 쓰기|mail,form
+이사 업체에 항의 메일 쓰기|complaint,mail
+여행 사진 정리하는 프로그램 만들기|script,app,desktop,g-code
+제주도 여행 후기 블로그 글|blog,sns
+건강 검진 결과 영어로 번역|trans,quicktrans,docsum,g-write
+주식 투자 강의 슬라이드 만들기|slides,course,training
+부동산 계약 관련 발표자료 만들기|slides
+보험 상품 소개 랜딩 페이지|landing,web,homepage
+게임 회사 지원 자기소개서|essay,resume,statement
+축구 동호회 홈페이지 제작|web,homepage
+영화 추천 챗봇 만들기|bot,chat,agent
+회의 일정 조율 앱 개발|app,mobile,g-code
+논문 검색 사이트 만들기|web,app,g-code
+주식 시세 알림 봇 만들기|bot,tradebot,script
+환자 상담 기록 요약|docsum,minutes-s,g-read
+요리책 원고 다듬기|proof,g-write
+식당 메뉴판 영어 번역|trans,quicktrans,translatebiz,webtrans
+자동차 정비 매뉴얼 번역|trans,translatebiz
+세금 신고 안내 메일 쓰기|mail,officialdoc,invite
+운동 기록 데이터 분석|data,stats,g-analyze
+고양이 사료 판매 데이터 분석|data,stats,g-analyze,forecast
+아이 유치원 등원 거부 상담 메일|mail,studentmsg
+육아 일기 쓰기|diary
+여행사 홍보 문구 만들기|adcopy,headline,mktplan
+병원 예약 시스템 개발|app,web,sysdesign,g-code
+가계부 앱 만들기|app,mobile,g-code
+반려동물 보험 약관 요약|insurance,docsum,tos
+요가 학원 전단지 문구|adcopy,headline
+강아지 훈련 방법 강의자료|course,slides,training
+꽃집 인스타 글 쓰기|sns
+와인 동호회 모임 초대장|invite
+write a blog post about dog training|blog
+build a recipe sharing app|app,mobile,g-code
+translate a cooking recipe into English|trans,quicktrans
+write an intro for a pet sitting app|applisting,adcopy,landing,detailpage,blog,g-write
+make slides about home gardening|slides,course
+summarize a medical report|docsum,g-read,health
+email to my landlord about a broken heater|mail,complaint
+develop a workout tracking app|app,mobile,g-code
+analyze travel expense data|data,expense,stats,g-analyze
+write a cover letter for a game company|essay,resume
+# 규칙을 고칠 때 보지 않고 결과만 잰 말
+햄스터 키우는 법 블로그 글 쓰기|blog
+애견 미용실 홈페이지 만들기|web,homepage
+수의사 면접 예상 질문|interviewprep,interviewq
+반려동물 병원 안내문 쓰기|invite,officialdoc,faq,g-write
+식물 물주기 알림 앱 만들기|app,mobile,iot,g-code
+식물 키우기 유튜브 대본|ytscript
+집들이 초대 문자 쓰기|invite,msgtone,mail
+인테리어 견적 비교 표 만들기|table,excelwork
+인테리어 회사 회사소개 글|blog,adcopy,homepage,landing,linkedin,g-write
+중고차 판매 글 쓰기|detailpage,adcopy,sns,blog,g-write
+자동차 렌트 예약 앱 개발|app,mobile,g-code
+여행 경비 정산 앱 만들기|app,mobile,g-code
+해외여행 준비물 체크리스트|checklist,tripabroad
+여행 계약서 번역|translatebiz,trans
+호텔 불친절 항의 메일|complaint,mail
+맛집 지도 웹사이트 개발|web,app,g-code
+요리 수업 지도안 만들기|lessonplan
+김치 담그는 법 영어로 번역|trans,quicktrans
+식당 직원 채용 공고|jd
+카페 창업 발표자료|slides,pitch
+운동 모임 이름 짓기|naming
+헬스장 회원 관리 프로그램 개발|app,desktop,g-code
+건강 상식 퀴즈 만들기|quiz
+병원 진료 기록 번역|trans,translatebiz,quicktrans
+육아 블로그 글 쓰기|blog
+아기 수면 데이터 분석|data,stats,g-analyze
+결혼식 사회 대본|speech,present
+결혼 준비 앱 기획서|spec,bizplan,report,projplan
+주식 공부 계획 짜기|studyplan
+주식 시장 보고서 요약|docsum,g-read,newssum
+대출 상담 챗봇 만들기|chat,bot,agent
+세금 계산기 웹사이트 만들기|web,app,g-code
+보험 영업 메일 쓰기|salesmail,mail
+이사 견적 문의 메일|mail
+청소 업체 광고 문구|adcopy,headline
+선물 추천 챗봇 개발|bot,chat,agent
+패션 쇼핑몰 만들기|shop
+운세 앱 개발|app,mobile,g-code
+낚시 동호회 회칙 만들기|policy,g-write
+축구 경기 결과 데이터 분석|data,stats,g-analyze
+write a newsletter about gardening|newsletter
+build a wedding planning website|web,app,g-code
+translate a pet insurance policy|trans,translatebiz
+make a quiz about world history|quiz
+write a complaint email to a hotel|complaint,mail
+develop a car rental app|app,mobile,g-code
+slides about healthy eating|slides,course
+summarize a travel guide|docsum,booksum,g-read

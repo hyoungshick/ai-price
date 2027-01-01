@@ -131,3 +131,6 @@ test('Grok 구독은 Grok 만, 코딩 구독은 코딩 단계만 추가 비용 �
   for (const p of ['xplus', 'supergrok']) { assert.equal(one(p, 'write', 'grok'), p); assert.equal(one(p, 'code', 'grok'), p); assert.equal(one(p, 'write', 'opus'), undefined); }
   assert.equal(one('glmlite', 'write', 'glmflash'), undefined); assert.equal(one('glmlite', 'code', 'glmflash'), 'glmlite'); });
 test('모든 구독의 모델과 서비스가 후보 모델 목록에 있다', () => { for (const p of plans) assert.ok(cat.models.some(m => m.svc === p.svc), p.id); for (const p of plans) for (const id of p.models) assert.ok(cat.models.some(m => m.id === id), p.id + ' ' + id); });
+test('소재보다 만들 것을 먼저 본다', () => { const list = readFileSync(new URL('./mixed.txt', import.meta.url), 'utf8').trim().split('\n').filter(x => x[0] !== '#').map(x => x.split('|')), ok = list.filter(([q, ids]) => ids.split(',').includes(match(q).task.id)).length;
+  assert.ok(ok / list.length >= .85, `${ok}/${list.length}`); for (const [q, no] of [['강아지 산책 대행 앱 소개 글 쓰기', ['pet', 'app']], ['요리 레시피 공유 앱 개발', ['recipe']], ['텃밭 가꾸기 블로그 글 써줘', ['garden']]]) assert.ok(!no.includes(match(q).task.id), q);
+  for (const [q, id] of [['강아지가 자꾸 짖어요', 'pet'], ['김치찌개 레시피', 'recipe'], ['운동 프로그램 짜줘', 'workout']]) assert.equal(match(q).task.id, id, q); });
