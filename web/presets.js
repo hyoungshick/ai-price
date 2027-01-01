@@ -4,8 +4,10 @@ export const GROUPS = [
 ['글과 메시지', 'Writing and messages', `
 congrats|W1|20|||축하 메시지 쓰기|Congratulations message|축하 문자;생일 축하 편지;결혼 축하 인사말;happy birthday message;wedding wishes
 speech|W|60|||축사와 연설문 쓰기|Speech or toast|결혼식 축사;연설문;환영사;개회사;건배사;주례사;졸업식 답사;wedding speech;toast;opening remarks;keynote speech text
+sermon|W|240|||설교문과 기도문 쓰기|Sermon or prayer|설교 준비;기도문;성경 공부 교안;법문;큐티 나눔;sermon;prayer;Bible study
 condolence|W1|15|||위로와 조문 메시지|Condolence message|조의 문자;부고 답례;위로 편지;condolence note;sympathy card
 apology|W1|20|||사과문 쓰기|Apology letter|사과 편지;사과 메일;반성문;apology message;say sorry
+loveletter|W1|20|||연애편지와 고백 글|Love letter|여자친구 편지;남자친구 편지;고백 멘트;고백 문자;사랑 편지;기념일 편지;love letter;letter to my girlfriend;confess my feelings
 thanks|W1|15|||감사 편지 쓰기|Thank-you note|감사 인사;스승의 날 편지;감사패 문구;thank you letter;appreciation note
 decline|W1|10|||정중하게 거절하기|Polite refusal|거절 문자;부탁 거절 메일;제안 거절;decline an invitation;say no politely
 complaint|W1|30|||항의와 민원 글 쓰기|Complaint letter|민원 넣기;환불 요구;층간소음 민원;국민신문고;complaint email;refund request
@@ -64,6 +66,8 @@ homework|Q|20|quiz|5|문제 풀이 설명|Solve and explain problems|수학 문�
 tutor|Q|60|||과외 받기|Tutoring|과외 선생님;수능 공부;모르는 것 질문하며 배우기;private tutor;study with me
 langtalk|Q|30|||외국어 회화 연습|Language conversation practice|영어 회화;프리토킹;일본어 회화 연습;말하기 상대;speaking practice;english conversation;roleplay a conversation
 langlearn|Q|45|||외국어 문법과 단어 공부|Grammar and vocabulary study|단어장;문법 설명;토익 공부;오픽 준비;영작 첨삭 받기;learn vocabulary;TOEIC;grammar lesson
+wordmean|Q|3|||낱말과 표현의 뜻|Meaning of a word or phrase|무슨 뜻이야;단어 뜻;이 표현 자연스러워;문법적으로 맞나요;뉘앙스 차이;비슷한 말;meaning of a word;is this sentence correct;another word for;what does it mean
+litanalysis|B|120|||문학과 영화 작품 분석|Literary and film analysis|작품 해석;시 해석;소설 분석;영화 해석;등장인물 분석;literary analysis;theme analysis;character analysis of a novel
 studyplan|P|45|||공부 계획 짜기|Study plan|시험 공부 계획;자격증 공부 순서;수험 일정;학습 로드맵;study schedule;learning roadmap
 notes|S|40|||강의와 교과서 정리|Study notes|필기 정리;수업 내용 요약;교과서 요약;암기 노트;lecture notes;textbook summary;cheat sheet
 flashcard|E|40|||암기 카드 만들기|Flashcards|암기 카드;안키 카드;단어 카드;anki;memory cards
@@ -138,6 +142,8 @@ servermove|C|960|||서버 이전|Server migration|서버 옮기기;호스팅 이
 gitfix|F|30|||깃과 개발 환경 문제|Git or dev environment problem|git 충돌;설치 오류;환경 설정;패키지 충돌;merge conflict;install error;dependency problem
 crash|F|180|||원인 모를 장애 찾기|Hard-to-find failure|가끔 죽는 프로그램;메모리 누수;서비스 장애;간헐적 오류;memory leak;race condition;outage;intermittent crash
 embedded|C|960|||임베디드와 펌웨어 개발|Embedded firmware|아두이노;라즈베리파이;펌웨어;마이크로컨트롤러;arduino;raspberry pi;microcontroller;firmware
+circuit|F|180|||회로 분석과 전자 설계|Circuit analysis|회로 해석;논리 회로;아두이노 회로;PCB 설계;저항값 계산;circuit analysis;schematic review;logic gates
+model3d|C1|180|||3D 모델링과 3D 프린팅|3D modeling and printing|3D 프린터 도면;캐드 도면;오픈스캐드;부품 모델링;CAD model;3D print design;OpenSCAD
 iot|C|480|||스마트홈 자동화|Smart home automation|홈 어시스턴트;IoT 연동;스마트싱스;home assistant;smart home
 blockchain|C|960|||스마트 계약 개발|Smart contract|블록체인;솔리디티;토큰 발행;solidity;blockchain;web3
 crypto|C|1440|||암호 라이브러리 구현|Cryptography implementation|동형암호;암호 알고리즘 구현;영지식 증명;homomorphic encryption;zero-knowledge;encryption library
@@ -199,6 +205,8 @@ salesmail|W1|20|mail|10|영업 메일 쓰기|Sales outreach|콜드 메일;제휴
 reviewreply|W1|3|item|20|고객 리뷰에 답글 달기|Reply to customer reviews|배달앱 리뷰 답글;후기 답변;악성 리뷰 대응;respond to reviews;review reply
 csreply|W1|8|item|10|고객 문의 답변 쓰기|Customer inquiry replies|문의 답변;CS 답변;고객 응대 문구;스토어 문의;support reply;customer inquiry
 storeplan|A|480|||가게 창업 준비|Open a small business|카페 창업;음식점 개업;무인 점포;상권 분석;open a cafe;start a restaurant;small business
+inventory|B|120|||재고와 주문 관리|Inventory and order tracking|재고 관리;발주 수량 정하기;재고표 만들기;주문 현황 정리;stock tracking;reorder quantities;inventory sheet
+leadlist|B|180|||영업 대상 목록 만들기|Sales lead list|잠재 고객 목록;거래처 목록;고객사 연락처 모으기;lead list;prospect list;find potential clients
 menu|P|90|||메뉴와 가격 정하기|Menu and pricing|메뉴판 구성;가격 책정;요금제 설계;pricing strategy;menu design
 applisting|W|60|||앱 스토어 소개글|App store listing|앱 설명;스토어 등록 문구;출시 노트;app description;release notes
 `],
@@ -224,7 +232,9 @@ loan|B|60|||대출과 금리 비교|Compare loans|주택담보대출;전세 대�
 house|B|300|||집 구하기|Find a home|전셋집;아파트 매매;월세 구하기;청약;house hunting;rent an apartment;buy a house
 car|B|180|||자동차 고르기|Choose a car|중고차;신차 비교;전기차 추천;리스 비교;buy a car;used car;ev comparison
 buy|B|60|||제품 비교와 추천|Product comparison|노트북 추천;가전 비교;뭐 살까;선물 추천;살 만한;which laptop;best product;gift ideas;what should I buy
+pcbuild|B|60|||컴퓨터 부품 견적|PC build and hardware|조립 컴퓨터;그래픽카드 고르기;게이밍 컴퓨터;업그레이드 추천;PC build;which graphics card;upgrade my computer
 accounting|D|240|||장부와 회계 정리|Bookkeeping|회계 장부;손익계산서;결산;재무 모델;balance sheet;profit and loss;financial model
+finmodel|D|480|||재무 모델과 사업성 계산|Financial model|손익분기점;현금 흐름표;투자 수익률 계산;재무 추정;원가 계산;financial model;break-even analysis;cash flow projection;valuation
 subscription|S|20|||구독과 고정비 정리|Review subscriptions|구독 서비스 정리;통신비 줄이기;고정비;cancel subscriptions;phone plan
 `],
 ['생활', 'Daily life', `
@@ -232,6 +242,7 @@ recipe|P|15|||요리법 추천|Recipe|레시피;저녁 메뉴;냉장고 재료�
 mealplan|P|45|||식단 짜기|Meal plan|일주일 식단;도시락 메뉴;장보기 목록;건강 식단;weekly meals;grocery list;healthy meals
 workout|P|45|||운동 계획 짜기|Workout plan|헬스 루틴;홈트;러닝 계획;마라톤 준비;exercise routine;gym plan;running plan
 health|B|45|||건강 정보 알아보기|Health information|증상 알아보기;검진 결과 설명;약 정보;영양제;symptoms;medical results explained;medication information
+skincare|Q|20|||피부와 화장품 상담|Skincare advice|피부 관리;화장품 추천;여드름;선크림 고르기;탈모 관리;헤어 관리;skincare routine;acne;moisturizer;hair care
 interior|P|180|||집 꾸미기 계획|Home decorating plan|인테리어;가구 배치;방 꾸미기;리모델링 계획;interior design;room layout;renovation plan
 moving|P|60|||이사 준비|Moving checklist|이사 체크리스트;이삿짐;입주 준비;moving house;packing list
 cleaning|P|30|||청소와 정리 계획|Cleaning and organizing|집 정리;옷장 정리;미니멀 라이프;declutter;organize my room;cleaning schedule
@@ -260,6 +271,7 @@ resume|W|120|||이력서 쓰기|Resume|이력서;경력 기술서;영문 이력�
 interviewprep|Q|90|||면접 준비|Job interview practice|모의 면접;면접 예상 질문;면접 연습;interview prep;mock interview
 portfolio|W|360|||포트폴리오 정리|Portfolio|포트폴리오;작업물 소개;프로젝트 경험 정리;portfolio write-up;case study
 careerplan|A|90|||진로와 이직 고민|Career planning|이직 고민;진로 상담;대학원 갈까;퇴사;change careers;career advice;grad school decision
+jobhunt|B|120|||채용 공고 찾기|Job search|일자리 찾기;구직;나에게 맞는 회사 찾기;연봉 시세;알바 구하기;find jobs;job openings;salary range
 linkedin|W1|40|||프로필 소개글 쓰기|Profile bio|자기 소개;약력;링크드인 프로필;소개 문구;bio;about me;linkedin profile
 resign|W1|20|||퇴사와 이직 관련 글|Resignation letter|사직서;퇴사 메일;인수 인사;resignation;farewell email
 award|W|180|||수상과 업적 추천서|Award nomination|포상 추천;공적 조서;실적 정리;업적 보고서;award application;achievements summary
@@ -273,7 +285,7 @@ noveltrans|T|60|page|20|책과 소설 번역|Literary translation|소설 번역;
 quicktrans|T1|3|||짧은 문장 번역|Translate a sentence|이거 영어로;무슨 뜻이야;한 문장 번역;how do you say;translate this sentence;what does this mean
 `],
 ['창작', 'Creative', `
-poem|W1|40|||시와 가사 쓰기|Poem or lyrics|시 쓰기;노래 가사;랩 가사;삼행시;poem;song lyrics;rap;haiku
+poem|W1|40|||시와 가사 쓰기|Poem or lyrics|시 쓰기;짧은 시;노래 가사;랩 가사;삼행시;poem;song lyrics;rap;haiku
 shortstory|W|300|||짧은 이야기 쓰기|Short story|단편 소설;콩트;괴담;짧은 소설;short story;flash fiction;scary story
 webnovel|W|300|ep|5|웹소설 연재|Web novel|웹소설;판타지 소설;로맨스 소설;연재 소설;web novel;fantasy novel;serial fiction
 kidsbook|W|180|||동화책 이야기 쓰기|Children's story|동화;그림책 이야기;잠자리 동화;bedtime story;picture book;fairy tale
@@ -290,6 +302,8 @@ ytsum|S|20|||영상 내용 요약|Video summary|유튜브 요약;강연 정리;�
 newssum|S|20|||뉴스와 기사 정리|News digest|오늘 뉴스;기사 요약;이슈 정리;news summary;daily briefing;article summary
 factcheck|B|40|||사실 확인|Fact check|진짜야;팩트 체크;출처 찾기;소문 확인;is it true;verify a claim;find a source
 quickq|Q|3|||간단한 질문하기|Quick question|궁금한 것;상식 질문;몇 시간 걸려;누가 만들었어;simple question;who invented;what is
+smalltalk|Q|10|||잡담과 말동무|Casual chat|심심해;나랑 대화하자;끝말잇기;오늘 기분이 별로야;just chatting;talk to me;I'm bored
+media|Q|10|||영화와 책, 노래 추천|Movie, book, and music picks|볼만한 영화;넷플릭스 추천;읽을 책 추천;드라마 추천;노래 추천;movie recommendations;what to watch;book recommendations;songs like this
 deepsearch|B|480|||자료 깊이 조사|In-depth research|심층 조사;자료 조사 보고서;해외 사례 조사;deep research;background research;case studies
 comparetech|B|240|||기술과 도구 비교|Compare tools or technologies|프레임워크 비교;솔루션 비교;도입 검토;compare frameworks;tool evaluation;vendor comparison
 table|E|20|||자료를 표로 정리|Turn text into a table|표로 정리;비교표;목록 정리;make a table;organize into a table

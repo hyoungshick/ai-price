@@ -190,7 +190,7 @@ C++ 프로그램 메모리 새는 곳 찾기|crash,bug
 우리 가게 네이버 플레이스 소개|sns,detailpage,storeplan,seo
 신메뉴 가격 얼마로 할까|menu
 블랙프라이데이 할인 행사 기획|mktplan,event
-헤어진 사람 붙잡는 편지|counsel,thanks,apology
+헤어진 사람 붙잡는 편지|loveletter,counsel,thanks,apology
 교통사고 났는데 합의금 얼마가 적당해|legalq
 상가 임대차 계약서 봐줘|law
 부가가치세 신고 어떻게 해|tax
@@ -311,7 +311,7 @@ Pros and cons of moving to Berlin|decide,immigration
 학부 졸업생 자기소개 영어로|essay,linkedin,trans,interviewprep
 일본 애니 자막|subtitle
 제품 설명서 5개 국어로|webtrans,trans
-이 한자 무슨 뜻|quicktrans,explain
+이 한자 무슨 뜻|wordmean,quicktrans,explain
 아내에게 바치는 노랫말|poem
 추리소설 반전 아이디어|shortstory,story,brainstorm
 마법사 캐릭터 이름이랑 능력|character,naming

@@ -126,7 +126,7 @@ test('처음 보는 말도 가까운 작업으로 잇는다', () => {
   for (const [text, want] of list) { const ok = want.split(','), m = match(text); assert.ok(ok.every(id => taskById[id]), want); if (ok.includes(m.task.id)) one++; if ([m.task.id, ...m.near].some(id => ok.includes(id))) five++; }
   assert.ok(one / list.length >= .9, `첫 번째 ${one}/${list.length}`); assert.ok(five / list.length >= .95, `다섯 안 ${five}/${list.length}`);
 });
-test('가까운 작업이 없으면 일의 성격으로 계산하고 그렇다고 알린다', () => { for (const [x, id] of [['꿀벌 여왕벌 교체 계획', 'g-plan'], ['xylophone tuning analysis', 'g-analyze']]) { const m = match(x); if (m.none) assert.equal(m.task.id, id, x); } const s = new Search(); s.ask('qwerty zxcv', []); assert.ok(s.none); assert.equal(s.tpl, 'general'); });
+test('가까운 작업이 없으면 일의 성격으로 계산하고 그렇다고 알린다', () => { for (const [x, id] of [['꿀벌 여왕벌 교체 계획', 'g-plan'], ['xylophone tuning analysis', 'g-analyze']]) { const m = match(x); if (m.none) assert.equal(m.task.id, id, x); } const s = new Search(); s.ask('qwerty zxcv', []); assert.ok(s.none); assert.equal(s.tpl, 'g-ask'); s.ask('쿠르릉 뷁뷁', []); assert.ok(s.none); assert.equal(s.tpl, 'general'); });
 test('Grok 구독은 Grok 만, 코딩 구독은 코딩 단계만 추가 비용 없이 쓴다', () => { const by = id => cat.models.find(m => m.id === id), one = (own, kind, id) => q('mail', { opt: { own: [own] } }).planFor({ ...taskById.mail.steps[0], kind }, by(id))?.id;
   for (const p of ['xplus', 'supergrok']) { assert.equal(one(p, 'write', 'grok'), p); assert.equal(one(p, 'code', 'grok'), p); assert.equal(one(p, 'write', 'opus'), undefined); }
   assert.equal(one('glmlite', 'write', 'glmflash'), undefined); assert.equal(one('glmlite', 'code', 'glmflash'), 'glmlite'); });
@@ -134,3 +134,7 @@ test('모든 구독의 모델과 서비스가 후보 모델 목록에 있다', (
 test('소재보다 만들 것을 먼저 본다', () => { const list = readFileSync(new URL('./mixed.txt', import.meta.url), 'utf8').trim().split('\n').filter(x => x[0] !== '#').map(x => x.split('|')), ok = list.filter(([q, ids]) => ids.split(',').includes(match(q).task.id)).length;
   assert.ok(ok / list.length >= .85, `${ok}/${list.length}`); for (const [q, no] of [['강아지 산책 대행 앱 소개 글 쓰기', ['pet', 'app']], ['요리 레시피 공유 앱 개발', ['recipe']], ['텃밭 가꾸기 블로그 글 써줘', ['garden']]]) assert.ok(!no.includes(match(q).task.id), q);
   for (const [q, id] of [['강아지가 자꾸 짖어요', 'pet'], ['김치찌개 레시피', 'recipe'], ['운동 프로그램 짜줘', 'workout']]) assert.equal(match(q).task.id, id, q); });
+test('묻는 말은 만드는 일이 아니라 답을 듣는 일로 본다', () => { const cost = id => q(id).near({ minP: .7 }).items[0].done.c;
+  for (const x of ['대한민국 수도는 어디야?', '키위와 사과의 성분이 뭐야', '이 코인을 파는 사이트 주소는?', 'how many people live in Seoul?', 'what is the capital of France']) { const id = match(x).task.id; assert.ok(cost(id) < .1, x + ' ' + id); }
+  for (const [x, id] of [['볼만한 영화 추천', 'media'], ['설교문 써줘', 'sermon'], ['이 단어 무슨 뜻이야', 'wordmean'], ['여자친구에게 보낼 편지', 'loveletter'], ['카페 재고 관리', 'inventory'], ['손익분기점 계산', 'finmodel']]) assert.equal(match(x).task.id, id, x);
+  for (const [x, id] of [['로그인 안 되는 버그 왜 생겨?', 'bug'], ['일정 관리 앱 만들어줘', 'app']]) assert.equal(match(x).task.id, id, x); });

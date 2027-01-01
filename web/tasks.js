@@ -111,8 +111,8 @@ const RULES = [
 // 비슷한 지난 결과가 있으면 그 단계를, 없으면 규칙이 고른 템플릿을 쓴다. unsupported 는 글 모델로 할 수 없는 일이다.
 const says = id => [ALSO[id], SAYS[id]].filter(Boolean).join(';').split(';').filter(Boolean);
 const finder = new Finder([...CORE.filter(t => t.id !== 'general'), ...PRESETS].map(t => [t.id, [...t.name, ...(t.more || []), ...says(t.id)]]));
-// 이보다 가까우면 그 작업으로 보고, 못 미치면 일의 성격만 고른다. SURE 를 넘으면 다른 후보를 보여 주지 않는다.
-export const NEARBY = .3, SURE = .62;
+// 이보다 가까우면 그 작업으로 보고, 못 미치면 일의 성격만 고른다. 묻는 말이면 ASKED 를 넘어야 그 작업으로 본다. SURE 를 넘으면 다른 후보를 보여 주지 않는다.
+export const NEARBY = .3, SURE = .62, ASKED = .42;
 // 반려동물, 요리, 여행처럼 소재가 곧 작업인 것들. 앱이나 글처럼 만들 것을 분명히 적었으면 소재로 쓰인 말이므로 뒤로 물린다. 글을 쓰는 일이면 앱이나 게임도 소재로 본다.
 const TOPICAL = new Set([...GROUPS.filter(g => ['돈과 소비', '생활', '여행과 외출'].includes(g[0])).flatMap(g => g[2].trim().split('\n').map(l => l.split('|')[0])), 'trip', 'tax', 'yearend', 'insurance', 'immigration', 'legalq', 'storeplan']);
 // 프로그램을 만들어 달라는 말과, 글이나 자료를 만들어 달라는 말
@@ -120,13 +120,21 @@ const BUILDS = [/(앱|어플|사이트|홈페이지|웹 ?페이지|프로그램|
 const WRITES = [/번역|영작|요약|블로그|이메일|메일|편지|문구|카피|대본|원고|초대장|초대 ?문자|안내문|공고|공문|보도자료|뉴스레터|사업 ?계획서|기획서|제안서|보고서|자기 ?소개서|자소서|발표|슬라이드|ppt|강의 ?(자료|안)|지도안|퀴즈|시험 ?문제|매뉴얼|데이터.*분석|(이름|제목) ?짓/, /(^|\s)글(을|\s|$)/, /\b(translat\w+|summar\w+|blog|e-?mail|letter|newsletter|slides?|presentation|quiz|essay|report|script|press release)\b|\banaly\w+\b.*\bdata\b|\bwrite an? (intro|article|post|description)/];
 const BUILDERS = new Set(['app', 'web', 'game', 'mobile', 'desktop', 'frontend', 'homepage', 'shop', 'iot', 'chat']);
 const YIELD = .55;
+// 묻는 말. 시키는 말(써 줘, 만들어 줘)이 없고 묻는 꼴이면, 만드는 일이 아니라 답을 듣는 일로 본다.
+const ORDER = /(써|적어|지어|짜|만들어|그려|고쳐|바꿔|다듬어|정리해|요약해|분석해|검토해|번역해|영작해|작성해|제작해|개발해|구현해|세워|골라|채워|풀어) ?(줘|주|달|봐|라|조)|(작성|만들|제작|개발|구현|쓰|짜|세우|정리|번역|요약|분석|검토|비교|설계|준비)(하)?(기|시오|세요|십시오)?$|\b(write|create|make|build|generate|draft|develop|translate|summar\w+|design|edit|rewrite|redraft|improve|fix|plan|compare|review|analy[sz]e)\b/;
+const ASKS = /\?|(뭐|뭔|무엇|무슨|누구|누가|언제|어디|어느|몇|얼마|어때|왜 |뜻|의미|차이|장단점|이유|원인|유래|어원|정체|개념|예시|대해|관해|알려|설명|소개해|말해|궁금|방법)|(나요|까요|가요|니까|을까|일까|할까|는가|인가|은가|냐|니|아나|알아|있어|없어|돼|되나)[\s.!~]*$|^\s*(what|who|whom|whose|when|where|why|how|which|is|are|am|can|could|do|does|did|will|would|should|explain|describe|define|tell me|meaning)\b|\b(difference between|what is|what's|meaning of|views? (of|on)|ideolog\w+|tell me|talk about|lists? of)\b/;
+const EXPLAIN = /설명|개념|원리|이론|차이|비유|쉽게|이해|explain|difference|concept|theory/;
+const TROUBLE = /에러|오류|버그|안 ?(돼|되|됨)|고장|느려|코드|쿼리|sql|정규식|regex|\bgit\b|깃|커밋|배포|서버|error|crash|bug|code|deploy|docker|kube/;
+// 시키는 말도 작업 이름도 아닌 짧은 한마디
+const CHAT = /(다|요|어|아|해|지|네|니|까|죠|라|야|자|ㅋ|ㅎ|ㅠ)[\s.!~?;]*$|^\s*(hi|hey|hello|thanks|ok)\b/;
 // skip: 사전에 없는 셈 칠 작업. 없는 일을 적었을 때의 오차를 재는 데만 쓴다(scripts/unknown.mjs).
 export function match(text, log = [], skip = []) {
   const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
   const t = String(text).toLowerCase(), hit = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0], rule = skip.includes(hit) ? undefined : hit; if (rule === 'none') return { task: taskById.general, unsupported: true, near: [] };
   // 규칙에 걸린 작업은 조금 앞세운다.
-  const many = rule === 'survey' && amount(t, U.paper) >= 20, builds = BUILDS.some(m => m.test(t)), writes = WRITES.some(m => m.test(t)), back = id => ((builds || writes) && TOPICAL.has(id)) || (writes && !builds && BUILDERS.has(id)) || (id === 'papertrans' && !/논문|초록|학회|저널|paper|abstract|journal/.test(t)), l = finder.find(text, 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8), first = l[0], near = l.map(x => x.id);
+  const many = rule === 'survey' && amount(t, U.paper) >= 20, builds = BUILDS.some(m => m.test(t)), writes = WRITES.some(m => m.test(t)), asks = !ORDER.test(t) && ASKS.test(t) && !TROUBLE.test(t) && !/번역|영작|영어로|일본어로|중국어로/.test(t), back = id => ((builds || writes) && TOPICAL.has(id)) || ((asks || (writes && !builds)) && BUILDERS.has(id)) || (id === 'papertrans' && !/논문|초록|학회|저널|paper|abstract|journal/.test(t)), l = finder.find(text, 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8), near = l.map(x => x.id), first = l[0];
+  if (asks && !(first && first.s >= (/[가-힣]/.test(t) ? ASKED : ASKED + .08))) return { task: taskById[EXPLAIN.test(t) ? 'explain' : 'quickq'], near: near.filter(x => x !== 'explain' && x !== 'quickq').slice(0, 4) };
   if (first && first.s >= NEARBY) return { task: taskById[first.id], near: near.slice(1, 5), sure: first.s >= SURE };
   if (rule && !back(rule)) return { task: taskById[rule], near: near.filter(x => x !== rule).slice(0, 4) };
-  return { task: taskById[nature(text) || (builds ? 'g-code' : writes ? 'g-write' : '')] || taskById.general, none: true, near: near.slice(0, 4) };
+  return { task: taskById[nature(text) || (builds ? 'g-code' : writes ? 'g-write' : CHAT.test(t) ? 'g-ask' : ORDER.test(t) || /[가-힣]/.test(t) ? '' : 'g-ask')] || taskById.general, none: true, near: near.slice(0, 4) };
 }
