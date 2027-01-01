@@ -3,7 +3,7 @@ import { Quote, clean, at, table, can, sound, FORMULA } from './engine.js';
 import { TASKS, EXAMPLES } from './tasks.js';
 import { TEXT } from './i18n.js';
 import { Locale, LANGS, readNumber } from './locale.js';
-import { Disk, Records, Visits } from './store.js';
+import { Disk, Records, Visits, importHistory } from './store.js';
 import { Search, START, MIN_P, LOOK } from './state.js';
 import { Frame, HomeView, ListView, DetailView, PriceView, GuideView, HistoryView } from './views.js';
 
@@ -114,7 +114,13 @@ class App {
   json() { this.file('ai-cost.json', 'application/json', this.detail.json()); }
   export() { this.file('taskmeter-records.json', 'application/json', JSON.stringify({ app: 'ai-price', records: this.records.mine, seen: this.visits.mine }, null, 1)); }
   pickFile() { $('file').click(); }
-  async import(file) { let n = -1; try { if (file && file.size < 5e6) { const x = JSON.parse(await file.text()), a = this.records.merge(x.records), b = this.visits.merge(x.seen); n = a < 0 && b < 0 ? -1 : Math.max(0, a) + Math.max(0, b); } } catch { /* 아래에서 알린다 */ } this.message = this.locale.t(n < 0 ? 'importFail' : 'imported', { n }); this.draw(); }
+  async import(file) {
+    let result = { key: 'importFail', n: 0 };
+    try { if (file && file.size < 5e6) result = importHistory(JSON.parse(await file.text()), this.records, this.visits); }
+    catch { /* 아래에서 알린다 */ }
+    this.message = this.locale.t(result.key, { n: result.n });
+    this.draw();
+  }
   async save(b) {
     const s = this.search, est = this.cost(s.pick), cost = this.locale.toUsd(this.number($('real'), 0) || 0);
     if (cost && (cost > est * 5 || cost < est / 5) && b.dataset.sure !== $('real').value) { b.dataset.sure = $('real').value; $('msg').textContent = this.locale.t('sure'); return; } b.disabled = true;
