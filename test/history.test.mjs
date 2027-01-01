@@ -32,16 +32,26 @@ test('읽기가 잠시 막혀도 기존 결과와 비교 목록을 보존하고 
   assert.equal(visits.mine.length, 2);
 });
 
-test('손상된 저장값을 가져오기와 삭제로 덮지 않는다', async () => {
+test('깨진 저장값은 원본을 옆에 옮겨 두고 다시 쓸 수 있게 한다. 옮기지 못하면 덮지 않는다', async () => {
   for (const raw of ['[', 'null', '{}']) {
-    const { data, records, visits } = setup();
+    const { data, area, records, visits } = setup(), write = area.setItem;
     data.set('aiprice.log', raw);
     data.set('aiprice.seen', raw);
+    // 옮겨 둘 자리가 없으면 원본을 그대로 둔다.
+    area.setItem = () => { throw new Error('full'); };
     assert.equal(records.merge([record('a')]), -1);
     assert.equal(visits.merge([seen('a')]), -1);
     await assert.rejects(records.remove('a'));
     assert.equal(visits.remove('a'), false);
     assert.deepEqual([...data.values()], [raw, raw]);
+    // 옮길 수 있으면 원본을 남기고 새로 저장한다.
+    area.setItem = write;
+    assert.equal(records.merge([record('a')]), 1);
+    assert.equal(visits.merge([seen('a')]), 1);
+    assert.equal(data.get('aiprice.log.bad'), raw);
+    assert.equal(data.get('aiprice.seen.bad'), raw);
+    assert.equal(records.mine.length, 1);
+    assert.equal(visits.mine.length, 1);
   }
 });
 

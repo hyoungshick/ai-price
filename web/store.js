@@ -3,14 +3,13 @@ import { clean } from './engine.js';
 export class Disk {
   constructor(area) { this.area = area; }
   get(key) { try { return JSON.parse(this.area.getItem('aiprice.' + key)); } catch { return null; } }
-  // 처음 쓰는 목록만 빈 배열이다. 읽을 수 없는 목록은 덮어쓰지 않는다.
+  // 목록을 읽는다. 처음 쓰는 목록은 빈 배열이다. 읽기가 막혔으면 null 을 돌려주고, 그때는 덮어쓰지 않는다.
+  // 값이 깨져 읽을 수 없으면 원본을 옆(.bad)에 옮겨 두고 빈 목록으로 다시 시작한다. 그대로 두면 그 브라우저에서는 다시는 저장할 수 없게 된다. 옮기지 못하면 덮어쓰지 않는다.
   list(key, parse) {
-    try {
-      const raw = this.area.getItem('aiprice.' + key);
-      if (raw == null) return [];
-      const rows = JSON.parse(raw);
-      return Array.isArray(rows) ? rows.map(parse).filter(Boolean) : null;
-    } catch { return null; }
+    let raw; try { raw = this.area.getItem('aiprice.' + key); } catch { return null; }
+    if (raw == null) return [];
+    try { const rows = JSON.parse(raw); if (Array.isArray(rows)) return rows.map(parse).filter(Boolean); } catch { /* 아래에서 옮긴다 */ }
+    try { this.area.setItem('aiprice.' + key + '.bad', raw); return []; } catch { return null; }
   }
   // 저장했는지를 돌려준다. 막혀 있거나 가득 차면 false.
   set(key, value) { try { this.area.setItem('aiprice.' + key, JSON.stringify(value)); return true; } catch { return false; } }
