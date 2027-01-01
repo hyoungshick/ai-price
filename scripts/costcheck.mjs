@@ -11,7 +11,7 @@ const ratio = svc => { const l = text.filter(m => m.svc === svc && m.c > 0).map(
 export const modelOf = r => (r.id ? byId[r.id] : { id: 'x', svc: r.svc, name: r.name, i: r.i, o: r.o, c: r.i * ratio(r.svc), batch: 1, cap: {} });
 // 한 번 시킬 때의 비용과 토큰. raw 로 셈해 쌓인 기록의 보정은 넣지 않는다.
 export function once(task, m, qty = task.qty) {
-  const q = new Quote({ models: [m], plans: [], tpl: task.id, steps: task.steps, qty, opt: {} });
+  const q = new Quote({ models: [m], plans: [], tpl: task.id, steps: task.steps, qty, each: task.each, opt: {} }); // 사이트(app.js quote)와 같은 설정으로 셈한다
   return task.steps.reduce((a, st) => { const p = q.parts(st, m, true); return { cost: a.cost + p.cost, tokens: a.tokens + p.tokens, out: a.out + p.output + p.reasoning }; }, { cost: 0, tokens: 0, out: 0 });
 }
 const median = l => { const s = [...l].sort((a, b) => a - b); return s.length % 2 ? s[(s.length - 1) / 2] : Math.sqrt(s[s.length / 2 - 1] * s[s.length / 2]); };

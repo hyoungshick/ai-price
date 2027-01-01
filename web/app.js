@@ -1,5 +1,5 @@
 // 상태를 쥐고, 누른 것을 받아 상태를 바꾸고, 다시 그린다.
-import { Quote, clean, at, table, can, sound } from './engine.js';
+import { Quote, clean, at, table, can, sound, FORMULA } from './engine.js';
 import { TASKS, EXAMPLES } from './tasks.js';
 import { TEXT } from './i18n.js';
 import { Locale, LANGS, readNumber } from './locale.js';
@@ -113,7 +113,7 @@ class App {
   async save(b) {
     const s = this.search, est = this.cost(s.pick), cost = this.locale.toUsd(this.number($('real'), 0) || 0);
     if (cost && (cost > est * 5 || cost < est / 5) && b.dataset.sure !== $('real').value) { b.dataset.sure = $('real').value; $('msg').textContent = this.locale.t('sure'); return; } b.disabled = true;
-    const x = clean({ id: newId(), task: s.text || s.task.name[this.locale.i], tpl: s.tpl, qty: s.qty, outcome: this.outcome, bad: this.outcome === 'done' ? -1 : +$('bad').value, cost, est, at: Date.now(), steps: s.steps.map((st, i) => ({ ...st, model: s.pick[i], ver: this.byId[s.pick[i]].ver })) }, TPLS);
+    const x = clean({ id: newId(), task: s.text || s.task.name[this.locale.i], tpl: s.tpl, qty: s.qty, outcome: this.outcome, bad: this.outcome === 'done' ? -1 : +$('bad').value, cost, est, v: FORMULA, at: Date.now(), steps: s.steps.map((st, i) => ({ ...st, model: s.pick[i], ver: this.byId[s.pick[i]].ver })) }, TPLS);
     const r = await this.records.add(x); if (r.local) this.visits.remove(x.task); // 결과를 남긴 일은 결과 줄 하나로 보인다
     if (r.local || r.sent) this.outcome = ''; this.message = this.locale.t(!r.local ? 'saveFail' : !this.records.api ? 'savedLocal' : r.sent ? 'savedShared' : 'notShared'); this.draw(); $('msg')?.focus({ preventScroll: true });
   }

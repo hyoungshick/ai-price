@@ -42,6 +42,8 @@ const DONE = { done: 1, part: .5, fail: 0 };
 const SHADE = 1e-6;
 // 길게 이어지는 작업에서 캐시로 읽히는 몫의 한도. 코딩 에이전트 실측에서 90~97%였다.
 const HIT = .97;
+// 비용을 셈하는 식의 판. 식을 바꾸면 올린다. 예전 식으로 저장한 어림은 지금 어림과 견줄 수 없어 보정에 쓰지 않는다.
+export const FORMULA = 2;
 // 기록이 없을 때 예상 범위의 폭. 공개된 실측 28건에서 실측/어림의 10%~90% 구간이 0.40~1.76배여서 0.4~2.5배로 둔다.
 const SPREAD = .9;
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
@@ -68,7 +70,7 @@ export class Quote {
   }
   // 실제 비용 기록이 쌓이면 견적을 그쪽으로 옮기고 범위를 좁힌다.
   #calib() {
-    const mine = this.log.filter(x => x.tpl === this.tpl && x.cost > 0 && x.est > 0).map(x => Math.log(Math.min(5, Math.max(.2, x.cost / x.est))));
+    const mine = this.log.filter(x => x.tpl === this.tpl && x.v === FORMULA && x.cost > 0 && x.est > 0).map(x => Math.log(Math.min(5, Math.max(.2, x.cost / x.est))));
     const c = this.shared.calib.find(x => x[0] === this.tpl), n = c ? Math.min(20, c[1]) * .5 : 0, N = mine.length + n;
     return { k: Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(SPREAD / Math.sqrt(N + 1)) };
   }
@@ -176,5 +178,5 @@ const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Mat
 export function clean(x, tpls) {
   if (!x || !Array.isArray(x.steps) || !x.steps.length || !Object.hasOwn(DONE, x.outcome)) return null; const pair = v => (Array.isArray(v) ? [finite(v[0], 0), finite(v[1], 0)] : [1, 0]);
   const steps = x.steps.slice(0, 12).map(s => ({ name: typeof s?.name === 'string' ? s.name.slice(0, 60) : '', key: Number.isInteger(s?.key) ? s.key : -1, kind: ALL.includes(s?.kind) ? s.kind : 'write', d: finite(s?.d, 5, 0, 10), n: pair(s?.n), in: pair(s?.in), out: finite(s?.out, 500), cache: finite(s?.cache, 0, 0, 1), live: s?.live ? 1 : 0, model: String(s?.model || '').slice(0, 24), ver: String(s?.ver || '').slice(0, 12) }));
-  return { id: String(x.id || ''), task: String(x.task || '').slice(0, 200), tpl: tpls.has(x.tpl) ? x.tpl : 'general', qty: finite(x.qty, 1, 1), steps, outcome: x.outcome, bad: Number.isInteger(x.bad) && x.bad < steps.length ? x.bad : -1, cost: finite(x.cost, 0), est: finite(x.est, 0), at: finite(x.at, 0, 0, 1e14) };
+  return { id: String(x.id || ''), task: String(x.task || '').slice(0, 200), tpl: tpls.has(x.tpl) ? x.tpl : 'general', qty: finite(x.qty, 1, 1), steps, outcome: x.outcome, bad: Number.isInteger(x.bad) && x.bad < steps.length ? x.bad : -1, cost: finite(x.cost, 0), est: finite(x.est, 0), v: finite(x.v, 1), at: finite(x.at, 0, 0, 1e14) };
 }

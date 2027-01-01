@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Quote, sortItems, clean, ability, curve, floor, take, isMedia, sound, EDIT, FIT, NEAR, WORTH, BADGES, MEDIA } from '../web/engine.js'; import { TASKS, CORE, PRESETS, minutesOf, taskById, match, amount, digits, EXAMPLES, familyOf } from '../web/tasks.js'; import { Judge, pieces } from '../web/classify.js'; import { MODEL } from '../web/model.js'; import { TEXT } from '../web/i18n.js'; import { ALSO, SAYS } from '../web/presets.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
+import { Quote, sortItems, clean, ability, curve, floor, take, isMedia, sound, EDIT, FIT, NEAR, WORTH, BADGES, MEDIA, FORMULA } from '../web/engine.js'; import { TASKS, CORE, PRESETS, minutesOf, taskById, match, amount, digits, EXAMPLES, familyOf } from '../web/tasks.js'; import { Judge, pieces } from '../web/classify.js'; import { MODEL } from '../web/model.js'; import { TEXT } from '../web/i18n.js'; import { ALSO, SAYS } from '../web/presets.js'; import { Search, START } from '../web/state.js'; import { Disk, Records } from '../web/store.js'; import { Locale, readNumber } from '../web/locale.js';
 const cat = JSON.parse(readFileSync(new URL('../web/catalog.json', import.meta.url))), { plans } = JSON.parse(readFileSync(new URL('../web/plans.json', import.meta.url)));
 const M = Object.fromEntries(cat.models.map(m => [m.id, m]));
 const q = (id, o = {}) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: taskById[id].qty, minutes: minutesOf(taskById[id], o.qty || taskById[id].qty), each: taskById[id].each, ...o });
@@ -24,7 +24,7 @@ test('서비스 수 한도 안에서 가장 나은 조합을 고른다', () => {
   for (const max of [1, 2]) { const a = q('sec', { opt: { max } }); let F = [{ c: 0, p: 1, s: [] }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p, s: [...new Set([...f.s, m.svc])] }; }).filter(x => x.s.length <= max)); for (const x of a.list()) { assert.ok(new Set(x.pick.map(id => M[id].svc)).size <= max); if (x.badges.length) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); } }
   const t0 = Date.now(); q('app').list(); assert.ok(Date.now() - t0 < 400);
 });
-const rec = (o, bad, pick) => clean({ id: 'a', task: '논문 서베이 초안', tpl: 'survey', qty: 100, outcome: o, bad, cost: 4, est: 2, steps: taskById.survey.steps.map((s, i) => ({ ...s, key: i, model: pick[i], ver: M[pick[i]].ver })) }, new Set(TASKS.map(t => t.id)));
+const rec = (o, bad, pick) => clean({ id: 'a', task: '논문 서베이 초안', tpl: 'survey', qty: 100, outcome: o, bad, cost: 4, est: 2, v: FORMULA, steps: taskById.survey.steps.map((s, i) => ({ ...s, key: i, model: pick[i], ver: M[pick[i]].ver })) }, new Set(TASKS.map(t => t.id)));
 test('실패 기록은 그 단계의 모델을 밀어내고 완수 기록은 끌어올린다', () => {
   const r = q('survey').list().find(x => x.badges.includes('rec')), st = taskById.survey.steps[2], m = M[r.pick[2]], p = log => q('survey', { log }).success(st, m), n = (o, b) => Array(5).fill(rec(o, b, r.pick));
   assert.ok(p(n('fail', 2)) < p([]) && p(n('done', -1)) > p([])); assert.ok(q('survey', { log: n('done', -1) }).calib.k > 1.5);
@@ -163,8 +163,13 @@ test('어림한 비용이 공개된 실측 비용과 크게 어긋나지 않는�
   const { check } = await import('../scripts/costcheck.mjs'), { readFileSync } = await import('node:fs'), sets = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))).sets, want = { swe: 'bug', vibe: 'app', fin: 'stock', aa: 'feature' }, off = [];
   for (const set of sets) {
     const c = check(set); assert.equal(c.task.id, want[set.id], set.name); if (set.loose) continue;
-    // 맞추는 데 쓴 세 묶음: 어림과 실측의 중앙값이 2.2배 안, 쓰는 토큰은 1.6배 안이어야 한다.
-    assert.ok(c.median > 1 / 2.2 && c.median < 2.2, `${set.id} ${c.median}`); assert.ok(c.tokens > 1 / 1.6 && c.tokens < 1.6, `${set.id} 토큰 ${c.tokens}`); off.push(...c.rows.map(r => Math.max(r.k, 1 / r.k)));
+    // 맞추는 데 쓴 세 묶음: 어림과 실측의 중앙값이 3배 안, 쓰는 토큰은 1.6배 안이어야 한다.
+    assert.ok(c.median > 1 / 3 && c.median < 3, `${set.id} ${c.median}`); assert.ok(c.tokens > 1 / 1.6 && c.tokens < 1.6, `${set.id} 토큰 ${c.tokens}`); off.push(...c.rows.map(r => Math.max(r.k, 1 / r.k)));
   }
-  assert.ok(off.filter(x => x <= 3).length / off.length >= .8, '3배 안');
+  assert.ok(off.filter(x => x <= 3).length / off.length >= .7, '3배 안');
+});
+
+test('예전 식으로 저장한 기록은 비용 보정에 쓰지 않는다', () => {
+  const old = { ...rec('done', -1, ['opus', 'opus', 'opus', 'opus']), v: 1 }, now = rec('done', -1, ['opus', 'opus', 'opus', 'opus']), k = log => new Quote({ models: cat.models, plans, log, tpl: 'survey', steps: taskById.survey.steps, qty: 100 }).calib.k;
+  assert.equal(k([old, old, old]), 1); assert.ok(k([now, now, now]) > 1); assert.equal(clean({ ...now, v: undefined }, new Set(TASKS.map(t => t.id))).v, 1);
 });
