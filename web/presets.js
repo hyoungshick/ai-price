@@ -277,6 +277,28 @@ resign|W1|20|||퇴사와 이직 관련 글|Resignation letter|사직서;퇴사 �
 award|W|180|||수상과 업적 추천서|Award nomination|포상 추천;공적 조서;실적 정리;업적 보고서;award application;achievements summary
 statement|W|240|||학업계획서와 지원 동기|Personal statement|학업 계획서;대학원 지원서;유학 에세이;지원 동기;statement of purpose;college essay;motivation letter
 `],
+['그림, 영상, 소리', 'Images, video and audio', `
+image|I|10|image|1|그림 만들기|Generate an image|그림 그려줘;이미지 생성;일러스트;삽화;풍경화;초상화;사진 만들어줘;draw a picture;generate an image;create an illustration;paint
+logo|I|20|image|4|로고 만들기|Logo design|로고 디자인;로고 제작;로고 시안;심볼 마크;엠블럼;create a logo;logo design;brand mark
+thumbnail|I|10|image|2|썸네일과 배너 만들기|Thumbnail or banner|유튜브 썸네일;배너 이미지;대표 이미지;커버 이미지;앨범 커버;thumbnail image;banner image;album cover
+poster|I|20|image|2|포스터와 전단지 만들기|Poster or flyer|행사 포스터;포스터 디자인;전단지 이미지;명함 디자인;초대장 이미지;make a poster;flyer design
+charart|I|20|image|4|캐릭터 그림과 시트|Character art|캐릭터 일러스트;캐릭터 그림;캐릭터 시트;3D 캐릭터 이미지;프로필 사진;character sheet;character illustration;profile picture
+comicart|I|15|image|8|웹툰과 만화 컷 그리기|Comic panels|웹툰 그리기;웹툰 그림;만화 그리기;네컷 만화;색칠 공부 그림;draw a comic;comic strip;manga page
+prodphoto|I|10|image|4|상품 사진 만들기|Product photos|상품 이미지 제작;제품 사진;상세페이지 이미지;목업 이미지;product image;product shot;mockup
+photoedit|I|10|image|1|사진 보정과 합성|Photo editing|사진 보정;배경 지우기;배경 제거;화질 개선;증명사진 합성;사진 합성;색 보정;photo retouching;remove the background;edit this photo;anime style photo
+icon|I|10|image|8|아이콘과 이모티콘 만들기|Icons and stickers|앱 아이콘;아이콘 그리기;이모티콘 제작;스티커;밈 이미지;app icon;emoji;sticker;meme image
+video|V|1|sec|10|영상 만들기|Generate a video clip|영상 생성;동영상 제작;영상 만들어줘;짧은 영상;generate a video;video clip;make a video
+shorts|N|1|sec|30|쇼츠와 릴스 만들기|Short-form video|쇼츠 영상 만들기;릴스 만들기;틱톡 영상;유튜브 영상 만들기;make a youtube video;shorts;reels;tiktok video
+advideo|N|2|sec|30|광고와 홍보 영상 만들기|Ad or promo video|홍보 영상 제작;광고 영상;제품 소개 영상;회사 소개 영상;promo video;video ad;commercial
+animation|AN|2|sec|60|애니메이션 만들기|Animated short|애니메이션 제작;애니 만들기;단편 애니메이션;만화 영화;make an animation;animated short;cartoon
+musicvideo|MV|1|sec|60|뮤직비디오 만들기|Music video|뮤직비디오 제작;뮤비 만들기;가사 영상;create a music video;lyric video
+videoedit|V|1|sec|30|영상 편집과 효과 넣기|Video editing and effects|영상 편집;쇼츠 영상 편집;컷 편집;자막 입히기;영상 효과;edit my video;video editing;video effects
+narration|SP|.01|char|1000|내레이션과 음성 읽기|Narration (text to speech)|음성 합성;음성으로 읽어줘;목소리로 녹음;내 목소리로 읽어주기;오디오북 녹음;낭독;TTS;text to speech;read this aloud;voice over;voice recording;audiobook
+dubbing|DUB|2|min|5|더빙과 음성 번역|Dubbing|더빙해줘;영상 더빙;음성 번역;외국어 더빙;dub this video;dubbing;voice translation
+transcribe|LI|.5|min|30|녹음 받아쓰기|Transcribe audio|받아쓰기;녹음 파일 받아쓰기;음성 파일 글로;녹취 풀기;통화 녹음 받아쓰기;인터뷰 받아쓰기;transcribe audio;transcribe this recording;speech to text
+captions|LC|1|min|10|영상 자막 만들기|Create subtitles|자막 만들기;자막 생성;자막 달기;영상 자막 뽑기;create subtitles;generate captions;auto captions
+bgm|MU|15|track|1|배경음악 만들기|Background music|배경음악 작곡;BGM 만들기;30초 음악;효과음;연주곡 만들기;자장가;background music;compose bgm;instrumental track
+song|SG|30|track|1|노래 만들기|Make a song|노래 작곡;작곡해줘;노래 만들어줘;AI 커버 노래;생일 축하 노래;make a song;compose a song;sing a song`],
 ['번역', 'Translation', `
 subtitle|T|30|hour|1|자막 번역|Subtitle translation|영상 자막;영화 자막;유튜브 자막;srt;subtitles;captions
 papertrans|T|45|page|10|논문 번역|Translate a paper|논문 한글로;영어 논문 번역;논문 영문으로;translate a research paper

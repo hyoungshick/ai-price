@@ -5,9 +5,9 @@
 import { readFileSync as r, writeFileSync as wr, existsSync } from 'node:fs'; import { pieces } from '../../web/classify.js';
 import { TASKS, taskById, signals, familyOf } from '../../web/tasks.js';
 const [, , data = '.', out = '.'] = process.argv, old = existsSync(`${data}/cur.json`) ? JSON.parse(r(`${data}/cur.json`)) : {}, rows = [];
-const add = (set, text, ids) => { const a = ids.filter(i => i === 'X' || taskById[i]), g = signals(text); if (a.length) rows.push({ set, text, ids: a, y: a[0] === 'X' ? 'X' : familyOf(a[0]), f: pieces(text), cur: old[text], sig: { rule: g.rule || '', list: g.list.map(c => [c.id, +c.s.toFixed(4)]), backrule: +g.backrule, explain: +g.explain } }); };
+const add = (set, text, ids) => { const a = ids.filter(i => taskById[i]), g = signals(text); if (a.length) rows.push({ set, text, ids: a, y: familyOf(a[0]), f: pieces(text), cur: old[text], sig: { rule: g.rule || '', list: g.list.map(c => [c.id, +c.s.toFixed(4)]), backrule: +g.backrule, explain: +g.explain } }); };
 const mine = f => r(new URL('../../test/' + f, import.meta.url), 'utf8').trim().split('\n').filter(x => x[0] !== '#' && x.includes('|')).map(x => x.split('|'));
-for (const [f, set] of [['queries.txt', 'syn'], ['mixed.txt', 'mix'], ['unsupported.txt', 'xs']]) for (const [q, a] of mine(f)) add(set, q, a.split(','));
+for (const [f, set] of [['queries.txt', 'syn'], ['mixed.txt', 'mix'], ['media.txt', 'md']]) for (const [q, a] of mine(f)) add(set, q, a.split(','));
 for (const set of ['kd', 'ed', 'vk', 'vn', 've', 'kt', 'et']) if (existsSync(`${data}/${set}.json`)) for (const x of JSON.parse(r(`${data}/${set}.json`))) add(set, x[0], x[x.length - 1].split(','));
 wr(`${out}/rows.json`, JSON.stringify(rows)); wr(`${out}/families.json`, JSON.stringify(Object.fromEntries(TASKS.map(t => [t.id, familyOf(t.id)]))));
 const c = {}; for (const x of rows) c[x.set] = (c[x.set] || 0) + 1; console.log(JSON.stringify(c));

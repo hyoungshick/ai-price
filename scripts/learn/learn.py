@@ -7,8 +7,10 @@ from scipy.optimize import minimize
 warnings.filterwarnings('ignore')
 DIR=next((a for a in sys.argv[1:] if os.path.isdir(a)),'.');ENV=lambda k,d:float(os.environ.get(k,d))
 R=json.load(open(DIR+'/rows.json'));G=json.load(open(DIR+'/families.json'))
-CL=['ANS','TALK','TR','WR','READ','CODE','DATA','PLAN','THINK','LOOK','X'];GI={g:i for i,g in enumerate(CL)}
-GENERIC=['quickq','explain','g-ask','g-write','g-code','g-read','g-plan','g-analyze','g-look','data','roleplay','quicktrans','trans','general'];NF=52;CW=ENV('CW',2);MINE=('syn','mix','xs')
+CL=['ANS','TALK','TR','WR','READ','CODE','DATA','PLAN','THINK','LOOK','IMG','VID','AUD'];GI={g:i for i,g in enumerate(CL)};K=len(CL)
+GENERIC=['quickq','explain','g-ask','g-write','g-code','g-read','g-plan','g-analyze','g-look','data','roleplay','quicktrans','trans','general','image','video','narration','transcribe','song']
+# 값의 자리: 0 가까움, 1 그 제곱, 2 갈래 확률의 로그, 3 사전 1위인지, 이어서 갈래마다 하나, 갈래마다 가까움, 일반 후보마다 하나, 끝의 일곱(규칙, 규칙이 뒤로 물린 것, 설명, 짧은 번역, 긴 번역, 가까움x확률, 1위와의 차이)
+GO=4+2*K;TO=GO+len(GENERIC);NF=TO+7;CW=ENV('CW',2);MINE=('syn','mix','md')
 def X(rows,N):
     ii=[];jj=[];vv=[]
     for i,r in enumerate(rows):
@@ -23,19 +25,17 @@ def proba(m,rows,N):
     for j,k in enumerate(m.classes_): P[:,k]=p[:,j]
     return P
 def phi(r,P):
-    s=r['sig'];d={i:sc for i,sc in s['list']};c=list(d)+[g for g in GENERIC if g not in d];rule=s['rule'] if s['rule'] not in('','none') else None
+    s=r['sig'];d={i:sc for i,sc in s['list']};c=list(d)+[g for g in GENERIC if g not in d];rule=s['rule'] or None
     if rule and rule not in c: c.append(rule)
-    c.append('X');top=s['list'][0][0] if s['list'] else None;ts=min(s['list'][0][1],1.2) if s['list'] else 0
-    F=np.zeros((len(c),NF));none=float(s['rule']=='none');short=float(len(r['text'])<30);lp=np.log(np.clip(P,1e-3,1))
+    top=s['list'][0][0] if s['list'] else None;ts=min(s['list'][0][1],1.2) if s['list'] else 0
+    F=np.zeros((len(c),NF));lp=np.log(np.clip(P,1e-3,1))
     for k,i in enumerate(c):
-        f=F[k]
-        if i=='X': f[46]=1;f[47]=lp[GI['X']];f[48]=none;f[51]=none*short;continue
-        sc=min(d.get(i,0.0),1.2);g=G.get(i);gi=GI[g] if g else None;gen=i in GENERIC
+        f=F[k];sc=min(d.get(i,0.0),1.2);g=G.get(i);gi=GI[g] if g else None;gen=i in GENERIC
         f[0]=sc;f[1]=sc*sc;f[2]=lp[gi] if gi is not None else -2.0;f[3]=float(i==top)
-        if gen: f[24+GENERIC.index(i)]=1
-        elif gi is not None: f[4+gi]=1;f[14+gi]=sc
-        f[38]=float(i==rule);f[39]=float(i==rule and s['backrule']);f[40]=float(i=='explain' and s['explain']);f[41]=float(i=='quicktrans' and len(r['text'])<80);f[42]=float(i=='trans' and len(r['text'])>=80)
-        f[43]=sc*(P[gi] if gi is not None else 0);f[44]=ts if gen else ts-sc;f[49 if g in('CODE','DATA') else 50 if g=='ANS' else 45]=none
+        if gen: f[GO+GENERIC.index(i)]=1
+        elif gi is not None: f[4+gi]=1;f[4+K+gi]=sc
+        f[TO]=float(i==rule);f[TO+1]=float(i==rule and s['backrule']);f[TO+2]=float(i=='explain' and s['explain']);f[TO+3]=float(i=='quicktrans' and len(r['text'])<80);f[TO+4]=float(i=='trans' and len(r['text'])>=80)
+        f[TO+5]=sc*(P[gi] if gi is not None else 0);f[TO+6]=ts if gen else ts-sc
     return c,F
 def train_rank(rows,PP,l2,ws):
     D=[]
@@ -50,7 +50,7 @@ def train_rank(rows,PP,l2,ws):
     return minimize(loss,np.zeros(NF),jac=True,method='L-BFGS-B',options=dict(maxiter=500)).x
 def choose(r,P,w): c,F=phi(r,P);return c[int((F@w).argmax())]
 hit=lambda rows,pred:float(np.mean([p in r['ids'] for r,p in zip(rows,pred)]))
-TRAIN=('syn','mix','kd','ed','xs','vk','vn','ve');TEST=('kt','et')
+TRAIN=('syn','mix','md','kd','ed','vk','vn','ve');TEST=('kt','et')
 lab=[r for r in R if r['set'] in TRAIN and r['y'] in CL];fold=np.random.RandomState(1).randint(0,5,len(lab))
 def oof(N,C):
     P=np.zeros((len(lab),len(CL)))

@@ -1,9 +1,11 @@
 {
- "checked": "2027-01-01T11:56:26.366Z",
+ "checked": "2027-01-01T12:28:14.021Z",
  "boards": {
   "text": "2026-12-28",
   "webdev": "2026-12-29",
-  "agent": "2026-12-28"
+  "agent": "2026-12-28",
+  "image": "2026-12-29",
+  "video": "2026-12-22"
  },
  "rate": 1328.35,
  "models": [
@@ -484,6 +486,327 @@
     "agent": 2.8
    },
    "est": false
+  },
+  {
+   "id": "gptimage",
+   "svc": "chatgpt",
+   "media": "image",
+   "name": "GPT Image 2.6",
+   "ver": "2.6",
+   "u": 0.0315,
+   "cap": {
+    "image": 9.7
+   },
+   "est": false
+  },
+  {
+   "id": "banana",
+   "svc": "gemini",
+   "media": "image",
+   "name": "Nano Banana 3",
+   "ver": "3",
+   "u": 0.0336,
+   "cap": {
+    "image": 7.7
+   },
+   "est": false
+  },
+  {
+   "id": "museimage",
+   "svc": "meta",
+   "media": "image",
+   "name": "Muse Image 2.0",
+   "ver": "2.0",
+   "u": 0.01,
+   "cap": {
+    "image": 8.4
+   },
+   "est": false
+  },
+  {
+   "id": "grokimage",
+   "svc": "grok",
+   "media": "image",
+   "name": "Grok Imagine Image 2.0",
+   "ver": "2.0",
+   "u": 0.06,
+   "cap": {
+    "image": 7.2
+   },
+   "est": false
+  },
+  {
+   "id": "seedream",
+   "svc": "bytedance",
+   "media": "image",
+   "name": "Seedream 5.5",
+   "ver": "5.5",
+   "u": 0.0328571,
+   "cap": {
+    "image": 6.6
+   },
+   "est": false
+  },
+  {
+   "id": "qwenimage",
+   "svc": "qwen",
+   "media": "image",
+   "name": "Qwen-Image 3.0",
+   "ver": "3.0",
+   "u": 0.03,
+   "cap": {
+    "image": 4.9
+   },
+   "est": true
+  },
+  {
+   "id": "flux",
+   "svc": "bfl",
+   "media": "image",
+   "name": "FLUX.2 Pro",
+   "ver": "2",
+   "u": 0.03,
+   "cap": {
+    "image": 3.1
+   },
+   "est": false
+  },
+  {
+   "id": "musevideo",
+   "svc": "meta",
+   "media": "video",
+   "name": "Muse Video 2",
+   "ver": "2",
+   "u": 0.04,
+   "cap": {
+    "video": 10
+   },
+   "est": false
+  },
+  {
+   "id": "seedance",
+   "svc": "bytedance",
+   "media": "video",
+   "name": "Seedance 2.5",
+   "ver": "2.5",
+   "u": 0.216,
+   "cap": {
+    "video": 6.9
+   },
+   "est": false
+  },
+  {
+   "id": "kling",
+   "svc": "kling",
+   "media": "video",
+   "name": "Kling 4",
+   "ver": "4",
+   "u": 0.157,
+   "cap": {
+    "video": 7.4
+   },
+   "est": false
+  },
+  {
+   "id": "grokvideo",
+   "svc": "grok",
+   "media": "video",
+   "name": "Grok Imagine Video 1.5",
+   "ver": "1.5",
+   "u": 0.14,
+   "cap": {
+    "video": 6.9
+   },
+   "est": false
+  },
+  {
+   "id": "wan",
+   "svc": "qwen",
+   "media": "video",
+   "name": "Wan 3.0",
+   "ver": "3.0",
+   "u": 0.082513,
+   "cap": {
+    "video": 6.6
+   },
+   "est": false
+  },
+  {
+   "id": "h3",
+   "svc": "minimax",
+   "media": "video",
+   "name": "MiniMax H3",
+   "ver": "3",
+   "u": 0.08,
+   "cap": {
+    "video": 6
+   },
+   "est": false
+  },
+  {
+   "id": "veo",
+   "svc": "gemini",
+   "media": "video",
+   "name": "Veo 3.1",
+   "ver": "3.1",
+   "u": 0.4,
+   "cap": {
+    "video": 3.8
+   },
+   "est": false
+  },
+  {
+   "id": "veofast",
+   "svc": "gemini",
+   "media": "video",
+   "name": "Veo 3.1 Fast",
+   "ver": "3.1",
+   "u": 0.1,
+   "cap": {
+    "video": 3.7
+   },
+   "est": false
+  },
+  {
+   "id": "eleven",
+   "svc": "elevenlabs",
+   "media": "speech",
+   "name": "Eleven v4",
+   "ver": "4",
+   "u": 8e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "eleventurbo",
+   "svc": "elevenlabs",
+   "media": "speech",
+   "name": "Eleven v4 Turbo",
+   "ver": "4",
+   "u": 4e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "mmspeech",
+   "svc": "minimax",
+   "media": "speech",
+   "name": "MiniMax Speech 2.6 HD",
+   "ver": "2.6",
+   "u": 0.0001,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "qwentts",
+   "svc": "qwen",
+   "media": "speech",
+   "name": "Qwen TTS 3.1 Plus",
+   "ver": "3.1",
+   "u": 3e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "voxtts",
+   "svc": "mistral",
+   "media": "speech",
+   "name": "Voxtral TTS 3.1",
+   "ver": "3.1",
+   "u": 1.3e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "transcribe",
+   "svc": "chatgpt",
+   "media": "listen",
+   "name": "GPT Transcribe",
+   "ver": "",
+   "u": 7.5e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "scribe",
+   "svc": "elevenlabs",
+   "media": "listen",
+   "name": "Scribe v2",
+   "ver": "2",
+   "u": 6.11e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "nova",
+   "svc": "deepgram",
+   "media": "listen",
+   "name": "Deepgram Nova-3",
+   "ver": "3",
+   "u": 7.17e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "assembly",
+   "svc": "assemblyai",
+   "media": "listen",
+   "name": "AssemblyAI Universal-3.6 Pro",
+   "ver": "3.6",
+   "u": 0.000125,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "voxtral",
+   "svc": "mistral",
+   "media": "listen",
+   "name": "Voxtral Transcribe 3.1",
+   "ver": "3.1",
+   "u": 5.83e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "musevoice",
+   "svc": "meta",
+   "media": "listen",
+   "name": "Muse Voice 1.0",
+   "ver": "1.0",
+   "u": 5e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "grokvoice",
+   "svc": "grok",
+   "media": "listen",
+   "name": "Grok Voice 2.0",
+   "ver": "2.0",
+   "u": 2.78e-05,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "lyria",
+   "svc": "gemini",
+   "media": "music",
+   "name": "Lyria 4",
+   "ver": "4",
+   "u": 0.1,
+   "cap": {},
+   "est": false
+  },
+  {
+   "id": "lyriaclip",
+   "svc": "gemini",
+   "media": "music",
+   "name": "Lyria 3.5 Clip",
+   "ver": "3.5",
+   "u": 0.04,
+   "cap": {},
+   "est": false,
+   "len": 30
   }
  ]
 }

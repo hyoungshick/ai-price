@@ -1,12 +1,12 @@
-import { KINDS, credit } from '../web/engine.js';
+import { ALL, credit } from '../web/engine.js';
 import { TASKS } from '../web/tasks.js';
-import { FAMILIES } from '../scripts/families.mjs';
-const TPLS = new Set(TASKS.map(t => t.id)), MODELS = new Set(FAMILIES.map(f => f.id));
+import { FAMILIES, MEDIA } from '../scripts/families.mjs';
+const TPLS = new Set(TASKS.map(t => t.id)), MODELS = new Set([...FAMILIES, ...MEDIA].map(f => f.id));
 export const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 // 밖에서 온 기록은 여기서 확인한 모양만 저장한다.
 export function check(x) {
   if (!x || !/^[\w-]{36}$/.test(x.id) || !TPLS.has(x.tpl) || !['done', 'part', 'fail'].includes(x.outcome) || !Array.isArray(x.steps) || !x.steps.length || x.steps.length > 12) return null;
-  const steps = []; for (const s of x.steps) { if (!s || !KINDS.includes(s.kind) || !MODELS.has(s.model) || !/^[\d.]{0,8}$/.test(s.ver) || !(s.d >= 0 && s.d <= 10)) return null; steps.push({ kind: s.kind, model: s.model, ver: s.ver, d: Math.round(s.d) }); }
+  const steps = []; for (const s of x.steps) { if (!s || !ALL.includes(s.kind) || !MODELS.has(s.model) || !/^[\d.]{0,8}$/.test(s.ver) || !(s.d >= 0 && s.d <= 10)) return null; steps.push({ kind: s.kind, model: s.model, ver: s.ver, d: Math.round(s.d) }); }
   return { id: x.id, tpl: x.tpl, outcome: x.outcome, bad: Number.isInteger(x.bad) && x.bad >= 0 && x.bad < steps.length ? x.bad : -1, steps, ratio: Number.isFinite(x.ratio) ? Math.max(-1.609, Math.min(1.609, x.ratio)) : null };
 }
 // 한 번의 기록은 같은 종류와 모델에 한 표만 낸다. 단계를 늘려도 무게가 늘지 않는다.

@@ -1,5 +1,5 @@
 // 상태를 쥐고, 누른 것을 받아 상태를 바꾸고, 다시 그린다.
-import { Quote, clean, at, table } from './engine.js';
+import { Quote, clean, at, table, can, sound } from './engine.js';
 import { TASKS, EXAMPLES } from './tasks.js';
 import { TEXT } from './i18n.js';
 import { Locale, LANGS, readNumber } from './locale.js';
@@ -14,7 +14,7 @@ class App {
   constructor(catalog, plans, disk, stale) {
     this.cat = catalog; this.plans = plans.plans.filter(p => p.models.every(id => catalog.models.some(m => m.id === id))); this.planDate = plans.checked; this.byId = table(catalog.models); this.ids = Object.keys(this.byId); this.disk = disk; this.stale = stale;
     const asked = new URLSearchParams(location.search).get('lang'); this.readMine(); if (LANGS.includes(asked)) this.mine.lang = asked;
-    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.visits = new Visits(disk); this.search = new Search(); this.search.filter.models = this.mine.models;
+    this.locale = new Locale(this.mine.lang, catalog.rate); this.records = new Records(disk, TPLS, statsUrl()); this.visits = new Visits(disk); this.kind = Object.fromEntries(catalog.models.map(m => [m.id, m.media || ''])); this.search = this.fresh(); this.search.filter.models = this.mine.models;
     Object.assign(this, { page: '', typed: null, pressed: false, waiting: false, view: 'simple', outcome: '', message: '', folds: new Map(), items: [], scroll: 0 });
     this.frame = new Frame(this); this.detail = new DetailView(this); this.views = { '': new HomeView(this), list: new ListView(this), detail: this.detail, prices: new PriceView(this), guide: new GuideView(this), history: new HistoryView(this) };
     this.bind(); this.route(); this.records.load().then(() => { if (this.records.shared) this.draw(); });
@@ -24,14 +24,15 @@ class App {
   known(list) { const l = Array.isArray(list) ? this.ids.filter(x => list.includes(x)) : []; return l.length && l.length < this.ids.length ? l : null; }
   readMine() { const me = this.disk.get('me') || {}; this.mine = { lang: LANGS.includes(me.lang) ? me.lang : browserLang, own: Array.isArray(me.own) ? me.own.filter(x => typeof x === 'string') : [], models: this.known(me.models), cache: me.cache !== false, batch: !!me.batch }; }
   setMine(change) { Object.assign(this.mine, change); this.disk.set('me', { ...this.disk.get('me'), ...change }); }
-  sample() { const s = new Search(); s.ask(EXAMPLES[this.locale.i][3], []); return s; }
+  fresh() { const s = new Search(); s.kind = this.kind; return s; }
+  sample() { const s = this.fresh(); s.ask(EXAMPLES[this.locale.i][3], []); return s; }
   // 주소가 곧 상태다. go 는 새 자리로 옮기고, sync 는 지금 자리의 주소만 고친다.
   go(page) { const h = this.search.toHash(page); if (location.hash.slice(1) === h) this.route(); else location.hash = h; }
   // 주소가 이미 바뀌었는데 route 가 아직 불리지 않았으면(at 과 다르면) 새 주소를 덮어쓰지 않는다.
   sync() { if (!['list', 'detail'].includes(this.page) || location.hash !== this.at) return; this.visits.update(this.search.text, this.visited()); try { history.replaceState(history.state, '', '#' + this.search.toHash(this.page)); this.at = location.hash; } catch { /* 주소를 못 고쳐도 화면은 맞다 */ } }
   // 지금 보고 있는 비교. 목록에서는 추천 조합을, 상세에서는 고른 조합을 적는다.
   visited() {
-    const s = this.search, detail = this.page === 'detail', pick = s.unsupported ? null : detail ? s.pick : (this.items.find(x => x.badges.includes('rec')) || this.items[0])?.pick;
+    const s = this.search, detail = this.page === 'detail', pick = detail ? s.pick : (this.items.find(x => x.badges.includes('rec')) || this.items[0])?.pick;
     return { hash: s.toHash(this.page), ...(pick?.length === s.steps.length ? { pick: [...pick], est: this.cost(pick) } : !detail && s.look.tab === 'plan' ? {} : { pick: [], est: 0 }) };
   }
   // 이 조합의 API 비용
@@ -42,7 +43,7 @@ class App {
     if (this.page === 'detail') this.fill(); this.draw(); if (before !== this.page) { scrollTo(0, before === 'detail' && this.page === 'list' ? this.scroll : 0); if (before) $('main').focus({ preventScroll: true }); }
   }
   // 고른 모델이 없거나 사라졌으면 추천 조합으로 채운다.
-  fill() { const s = this.search; if (s.pick?.length === s.steps.length && s.pick.every(id => this.byId[id])) return; if (s.pick) this.message = this.locale.t('replaced'); const best = this.quote().near(s.limits).items.find(x => x.badges.includes('rec'))?.pick; s.pick = s.steps.map((_, i) => (this.byId[s.pick?.[i]] ? s.pick[i] : best?.[i] || this.ids[0])); }
+  fill() { const s = this.search; if (s.pick?.length === s.steps.length && s.pick.every(id => this.byId[id])) return; if (s.pick) this.message = this.locale.t('replaced'); const best = this.quote().near(s.limits).items.find(x => x.badges.includes('rec'))?.pick; s.pick = s.steps.map((st, i) => (this.byId[s.pick?.[i]] ? s.pick[i] : best?.[i] || this.cat.models.find(m => can(st, m))?.id || this.ids[0])); }
   draw() {
     this.waiting = false;
     const id = document.activeElement?.id, typed = $('q') && document.activeElement === $('q') ? $('q').value : null, main = $('main');
@@ -77,7 +78,7 @@ class App {
   }
   // 후보 모델은 다음에 와도 그대로 둔다. 하나를 뺀 서비스는 접히지 않게 펼쳐 둔다.
   setModels({ m, svc }, on) {
-    const f = this.search.filter, hit = x => (m ? x.id === m : svc ? x.svc === svc : true), list = this.cat.models.filter(x => (hit(x) ? on : this.search.has(x.id))).map(x => x.id); f.models = list.length === this.ids.length ? null : list;
+    const f = this.search.filter, shown = new Set(this.search.pool(this.cat.models)), hit = x => shown.has(x) && (m ? x.id === m : svc ? x.svc === svc : true), list = this.cat.models.filter(x => (hit(x) ? on : this.search.has(x.id))).map(x => x.id); f.models = list.length === this.ids.length ? null : list;
     if (m) this.folds.set(this.byId[m].svc, true); if (f.mix === 'every' && this.search.svcs(this.cat.models).length < 2) f.mix = START.mix; this.setMine({ models: f.models });
   }
   step(i, what, el, n) {
@@ -99,7 +100,7 @@ class App {
   }
   swap() { const old = this.locale.i; this.setMine({ lang: LANGS[1 - old] }); this.locale = new Locale(this.mine.lang, this.cat.rate); const n = EXAMPLES[old].indexOf(this.search.text); if (n >= 0) this.search.text = EXAMPLES[1 - old][n]; this.message = ''; if (!this.page) this.typed = $('q').value; this.draw(); this.typed = null; }
   toList(_, e) { e.preventDefault(); this.go('list'); }
-  addStep() { const s = this.search; s.steps.push({ key: -1, name: '', kind: 'write', d: 5, n: [1, 0], in: [3000, 0], out: 1000, cache: 0, live: 0 }); s.pick.push(s.pick.at(-1) || this.ids[0]); s.own = true; this.draw(); $('name' + (s.steps.length - 1))?.select(); }
+  addStep() { const s = this.search; s.steps.push({ key: -1, name: '', kind: 'write', d: 5, n: [1, 0], in: [3000, 0], out: 1000, cache: 0, live: 0 }); s.pick.push(this.cat.models.find(m => !m.media && m.id === s.pick.at(-1))?.id || this.cat.models.find(m => !m.media).id); s.own = true; this.draw(); $('name' + (s.steps.length - 1))?.select(); }
   async clip(b, key, text) { let ok = true; try { await navigator.clipboard.writeText(text); } catch { ok = false; } b.textContent = this.locale.t(ok ? 'copied' : 'copyFail'); setTimeout(() => { if (b.isConnected) b.textContent = this.locale.t(key); }, 1800); }
   share(b) { return this.clip(b, 'share', location.href); }
   copy(b) { return this.clip(b, 'copy', this.detail.text()); }
@@ -130,7 +131,6 @@ class App {
 const newId = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0')).join('');
 // Cloudflare 에 올린 화면은 같은 주소의 통계를, 다른 곳은 stats 에 적은 주소를 쓴다.
 function statsUrl() { const set = document.querySelector('meta[name=stats]')?.content; if (set) return set.replace(/\/*$/, '/'); return /(^|\.)workers\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !location.search.includes('local') ? 'api/' : ''; }
-const sound = c => c?.models?.length > 5 && c.rate > 0 && Number.isFinite(Date.parse(c.checked)) && c.boards && c.models.every(m => m.id && m.svc && m.name && m.i > 0 && m.o > 0 && m.c >= 0 && m.cap && Object.keys(m.cap).length);
 async function start() {
   const disk = new Disk(storage()), get = async (u, ok) => { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`${u} ${r.status}`); const x = await r.json(); if (!ok(x)) throw new Error(u); return x; };
   let stale = false; const load = async (u, ok) => { try { const x = await get(u, ok); disk.set(u, x); return x; } catch (e) { console.error(e); const old = disk.get(u); stale = true; return old && ok(old) ? old : null; } };

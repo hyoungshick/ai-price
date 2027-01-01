@@ -22,5 +22,39 @@ export const FAMILIES = [
   F('grok', 'grok', 'Grok {v}', '^xai/grok-V$', `^grok-V${END}`, 'xai/'),
   F('mistral', 'mistral', 'Mistral Large {v}', '^mistral/mistral-large-V$', '^mistral-large-V', 'mistral/')
 ];
+// 그림, 영상, 음성 읽기, 받아쓰기, 음악 모델. kind 는 만드는 것이고, 값은 장, 초, 글자, 초, 곡마다 매긴다.
+// arena 가 없는 종류는 견줄 품질 점수표가 없다. len 은 한 번에 만드는 길이(초)의 한도다. 공식 가격이 목록에 없는 모델은 그 모델을 파는 곳의 값을 쓴다(Kling 은 Runway, Muse Video 와 FLUX 는 fal).
+const M = (id, svc, kind, name, price, arena = '') => ({ id, svc, kind, name, price: new RegExp(price.replace('V', V)), arena: arena && new RegExp(arena.replace('V', V)) });
+export const MEDIA = [
+  M('gptimage', 'chatgpt', 'image', 'GPT Image {v}', '^gpt-image-V-sunburst$', '^gpt-image-V-sunburst'),
+  M('banana', 'gemini', 'image', 'Nano Banana {v}', '^gemini/gemini-nano-banana-V$', '^gemini-nano-banana-V$'),
+  M('museimage', 'meta', 'image', 'Muse Image {v}', '^meta/muse-image-V$', '^muse-image-V$'),
+  M('grokimage', 'grok', 'image', 'Grok Imagine Image {v}', '^xai/grok-imagine-image-V$', '^grok-imagine-image-V$'),
+  M('seedream', 'bytedance', 'image', 'Seedream {v}', '^volcengine/(?:dola|doubao)-seedream-V-\\d{6}$', '^seedream-V$'),
+  M('qwenimage', 'qwen', 'image', 'Qwen-Image {v}', '^dashscope/qwen-image-V$', '^qwen-image-V$'),
+  M('flux', 'bfl', 'image', 'FLUX.{v} Pro', '^fal_ai/fal-ai/flux-V-pro$', '^flux\\.V-\\[pro\\]$'),
+  M('musevideo', 'meta', 'video', 'Muse Video {v}', '^fal_ai/meta/muse-video-V/text-to-video$', '^muse-video-V$'),
+  M('seedance', 'bytedance', 'video', 'Seedance {v}', '^volcengine/doubao-seedance-V-\\d{6}$', '^dreamina-seedance-V-720p$'),
+  M('kling', 'kling', 'video', 'Kling {v}', '^runwayml/kling_V$', '^kling-V(?:-\\d{8})?$'),
+  M('grokvideo', 'grok', 'video', 'Grok Imagine Video {v}', '^xai/grok-imagine-video-V$', '^grok-imagine-video-V$'),
+  M('wan', 'qwen', 'video', 'Wan {v}', '^dashscope/wanV-video$', '^wan-V$'),
+  M('h3', 'minimax', 'video', 'MiniMax H{v}', '^minimax/minimax-hV$', '^minimax-hV$'),
+  M('veo', 'gemini', 'video', 'Veo {v}', '^gemini/veo-V-generate-\\d+$', '^veo-V-audio$'),
+  M('veofast', 'gemini', 'video', 'Veo {v} Fast', '^gemini/veo-V-fast-generate-\\d+$', '^veo-V-fast-audio$'),
+  M('eleven', 'elevenlabs', 'speech', 'Eleven v{v}', '^elevenlabs/eleven_vV$'),
+  M('eleventurbo', 'elevenlabs', 'speech', 'Eleven v{v} Turbo', '^elevenlabs/eleven_vV_turbo$'),
+  M('mmspeech', 'minimax', 'speech', 'MiniMax Speech {v} HD', '^minimax/speech-V-hd$'),
+  M('qwentts', 'qwen', 'speech', 'Qwen TTS {v} Plus', '^dashscope/qwen-audio-V-tts-plus$'),
+  M('voxtts', 'mistral', 'speech', 'Voxtral TTS {v}', '^mistral/voxtral-mini-tts-V$'),
+  { id: 'transcribe', svc: 'chatgpt', kind: 'listen', name: 'GPT Transcribe', price: /^gpt-transcribe$()/, arena: '' },
+  M('scribe', 'elevenlabs', 'listen', 'Scribe v{v}', '^elevenlabs/scribe_vV$'),
+  M('nova', 'deepgram', 'listen', 'Deepgram Nova-{v}', '^deepgram/nova-V$'),
+  M('assembly', 'assemblyai', 'listen', 'AssemblyAI Universal-{v} Pro', '^assemblyai/universal-V-pro$'),
+  M('voxtral', 'mistral', 'listen', 'Voxtral Transcribe {v}', '^mistral/voxtral-mini-transcribe-V$'),
+  M('musevoice', 'meta', 'listen', 'Muse Voice {v}', '^meta/muse-voice-transcribe-V$'),
+  M('grokvoice', 'grok', 'listen', 'Grok Voice {v}', '^xai/grok-voice-transcribe-V$'),
+  M('lyria', 'gemini', 'music', 'Lyria {v}', '^gemini/lyria-V$'),
+  { ...M('lyriaclip', 'gemini', 'music', 'Lyria {v} Clip', '^gemini/lyria-V-clip-preview$'), len: 30 }
+];
 export const version = s => (s ? parseFloat(s.replace('-', '.')) : 0);
 export const normal = s => s.toLowerCase().replace(/[\s_()]+/g, '-').replace(/-+/g, '-').replace(/-$/, '');

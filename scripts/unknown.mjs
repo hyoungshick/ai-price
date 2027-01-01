@@ -14,7 +14,7 @@ const found = [], gone = [], timed = [], same = [];
 for (const [q, ids] of list) {
   const truth = taskById[ids[0]], ref = of(truth.id), err = c => Math.log2(c / ref);
   same.push(err(middle)); found.push(err(of(match(q).task.id)));
-  const m = match(q, [], ids); if (m.unsupported) continue; gone.push(err(of(m.task.id)));
+  const m = match(q, [], ids); gone.push(err(of(m.task.id)));
   // 사용자가 '사람이 하면' 칸에 맞는 시간을 골랐을 때
   timed.push(err(of(m.task.id, minutesOf(truth, truth.qty))));
 }

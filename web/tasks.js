@@ -1,10 +1,12 @@
 import { GROUPS, GENERIC, ALSO, SAYS } from './presets.js';
-import { Finder } from './find.js'; import { Judge } from './classify.js'; import { MODEL } from './model.js';
+import { Finder } from './find.js'; import { Judge } from './classify.js'; import { MODEL } from './model.js'; import { isMedia } from './engine.js';
 // 작업 템플릿과, 적은 말에서 작업과 분량을 알아내는 규칙.
 const s = (ko, en, kind, d, n, i, out, cache = 0, live = 0) => ({ label: [ko, en], kind, d, n, in: i, out, cache, live });
-const U = { week: ['주', 'weeks', 'week', '주차?', '-?weeks?', '주차'], day: ['일', 'days', 'day', '일', '-?days?'], paper: ['편', 'papers', 'paper', '편', 'papers?|articles?'], page: ['쪽', 'pages', 'page', '쪽|페이지|장', '-?pages?|pp'], doc: ['개', 'documents', 'document', '개|건|부|편', 'documents?|docs?|files?|reports?|videos?|articles?', '문서'], hour: ['시간', 'hours', 'hour', '시간', '-?hours?|hrs?|h'], slide: ['장', 'slides', 'slide', '장|쪽|페이지', '-?slides?|pages?'], mail: ['통', 'emails', 'email', '통|건|개', 'e-?mails?|replies'], screen: ['개', 'screens', 'screen', '화면|페이지|개', 'screens?|pages?', '화면'], feat: ['개', 'features', 'feature', '기능', 'features?', '기능'], item: ['건', 'items', 'item', '건|개|줄|장|부|통|명', '(?:items?|e-?mails?|comments?|records?|rows?|receipts?|invoices?|bugs?|issues?|prs?|pull requests?|contracts?|reviews?|tasks?)'], file: ['개', 'files', 'file', '파일', 'files?', '파일'], set: ['개', 'datasets', 'dataset', '개|건', 'datasets?|files?|csvs?', '데이터'], talk: ['건', 'chats', 'chat', '대화|건|명', 'chats?|conversations?|customers?', '대화'], ask: ['개', 'questions', 'question', '질문|건|개', 'questions?|queries', '질문'], topic: ['개', 'topics', 'topic', '주제|개', 'topics?|markets?', '주제'], post: ['편', 'posts', 'post', '편|개', 'posts?|articles?'], quiz: ['문항', 'questions', 'question', '문항|문제|개', 'questions?|problems?'], ep: ['화', 'chapters', 'chapter', '화|편|장', 'chapters?|episodes?'] };
+const U = { week: ['주', 'weeks', 'week', '주차?', '-?weeks?', '주차'], day: ['일', 'days', 'day', '일', '-?days?'], paper: ['편', 'papers', 'paper', '편', 'papers?|articles?'], page: ['쪽', 'pages', 'page', '쪽|페이지|장', '-?pages?|pp'], doc: ['개', 'documents', 'document', '개|건|부|편', 'documents?|docs?|files?|reports?|videos?|articles?', '문서'], hour: ['시간', 'hours', 'hour', '시간', '-?hours?|hrs?|h'], slide: ['장', 'slides', 'slide', '장|쪽|페이지', '-?slides?|pages?'], mail: ['통', 'emails', 'email', '통|건|개', 'e-?mails?|replies'], screen: ['개', 'screens', 'screen', '화면|페이지|개', 'screens?|pages?', '화면'], feat: ['개', 'features', 'feature', '기능', 'features?', '기능'], item: ['건', 'items', 'item', '건|개|줄|장|부|통|명', '(?:items?|e-?mails?|comments?|records?|rows?|receipts?|invoices?|bugs?|issues?|prs?|pull requests?|contracts?|reviews?|tasks?)'], file: ['개', 'files', 'file', '파일', 'files?', '파일'], set: ['개', 'datasets', 'dataset', '개|건', 'datasets?|files?|csvs?', '데이터'], talk: ['건', 'chats', 'chat', '대화|건|명', 'chats?|conversations?|customers?', '대화'], ask: ['개', 'questions', 'question', '질문|건|개', 'questions?|queries', '질문'], topic: ['개', 'topics', 'topic', '주제|개', 'topics?|markets?', '주제'], post: ['편', 'posts', 'post', '편|개', 'posts?|articles?'], quiz: ['문항', 'questions', 'question', '문항|문제|개', 'questions?|problems?'], ep: ['화', 'chapters', 'chapter', '화|편|장', 'chapters?|episodes?'],
+  image: ['장', 'images', 'image', '장|컷|종|매|개', 'images?|pictures?|photos?|illustrations?|panels?|icons?|logos?|thumbnails?|posters?'], sec: ['초', 'seconds', 'second', '초', '-?sec(?:ond)?s?'], min: ['분', 'minutes', 'minute', '분', '-?min(?:ute)?s?'], char: ['자', 'characters', 'character', '자|글자', 'char(?:acter)?s?'], track: ['곡', 'tracks', 'track', '곡|개', 'tracks?|songs?'] };
 // 다른 단위로 적은 분량을 바꾸는 비율. 90분은 2시간, 책 한 권은 250쪽쯤으로 본다.
 U.hour[6] = [['분|min(?:ute)?s?', 1 / 60]]; U.doc[6] = [['쪽|페이지|장|-?pages?', 1 / 15], ['권|books?', 17]];
+U.sec[6] = [['분|min(?:ute)?s?', 60], ['시간|hours?|hrs?', 3600]]; U.min[6] = [['시간|hours?|hrs?', 60]]; U.char[6] = [['쪽|페이지|-?pages?', 1000], ['단어|words?', 6], ['분|min(?:ute)?s?', 300]];
 U.page[6] = [['권|books?', 250], ['분|min(?:ute)?s?', .5], ['자|char(?:acter)?s?', 1 / 1000], ['단어|words?', 1 / 300]]; U.ep[6] = [['자|char(?:acter)?s?', 1 / 5500], ['words?', 1 / 2000]];
 // 숙련된 사람이 할 때 걸리는 시간(분). [기본, 분량 하나마다]. 분량이 서로 따로인 일은 하나만 셈하고, 성공률도 하나마다의 값이다.
 const TIME = { survey: [120, 40], papersum: [0, 45], paper: [0, 180], proof: [0, 10], trans: [0, 60], docsum: [0, 30], minutes: [0, 90], slides: [60, 20], report: [120, 60], essay: [60, 60], mail: [0, 10], trip: [60, 30], web: [240, 240], app: [0, 480], bug: [0, 60], review: [0, 40], sec: [120, 20], data: [0, 240], extract: [0, 3], label: [0, .3], chat: [0, 8], rag: [0, 5], research: [0, 480], blog: [0, 120], quiz: [0, 20], course: [0, 480], game: [0, 480], story: [0, 480], law: [0, 120], general: [0, 120] };
@@ -45,7 +47,8 @@ export const CORE = [
 ];
 // 작업 사전의 단계 틀. 작은 글 하나, 긴 글, 분석, 비평, 요약, 추출, 분류, 번역, 코드, 고치기, 데이터, 계획, 묻고 답하기, 조사.
 // [기준 시간(분), 단계들]. 단계의 난이도는 가장 어려운 단계와의 차이로 적고, 실제 값은 걸리는 시간으로 정한다. once 는 분량이 늘어도 한 번 하는 단계다.
-const L = { plan: ['구상', 'Plan'], write: ['쓰기', 'Write'], check: ['다듬고 확인', 'Polish and check'], read: ['내용 파악', 'Read and understand'], think: ['분석', 'Analyze'], sum: ['결과 정리', 'Write it up'], judge: ['검토', 'Review'], short: ['요약', 'Summarize'], pull: ['추출', 'Extract'], look: ['일부만 골라 확인', 'Check samples'], sort: ['분류', 'Sort'], tr: ['번역', 'Translate'], design: ['설계', 'Design'], code: ['구현', 'Implement'], test: ['해 보며 고치기', 'Test and fix'], find: ['원인 찾기', 'Find the cause'], fix: ['수정', 'Fix'], run: ['계산과 분석', 'Compute and analyze'], talk: ['묻고 답하기', 'Questions and answers'], search: ['자료 모으기', 'Gather material'] };
+const L = { plan: ['구상', 'Plan'], write: ['쓰기', 'Write'], check: ['다듬고 확인', 'Polish and check'], read: ['내용 파악', 'Read and understand'], think: ['분석', 'Analyze'], sum: ['결과 정리', 'Write it up'], judge: ['검토', 'Review'], short: ['요약', 'Summarize'], pull: ['추출', 'Extract'], look: ['일부만 골라 확인', 'Check samples'], sort: ['분류', 'Sort'], tr: ['번역', 'Translate'], design: ['설계', 'Design'], code: ['구현', 'Implement'], test: ['해 보며 고치기', 'Test and fix'], find: ['원인 찾기', 'Find the cause'], fix: ['수정', 'Fix'], run: ['계산과 분석', 'Compute and analyze'], talk: ['묻고 답하기', 'Questions and answers'], search: ['자료 모으기', 'Gather material'],
+  prompt: ['만들 것을 글로 적기', 'Write the prompt'], script: ['대본과 장면 구성', 'Script and shot list'], draw: ['그림 만들기', 'Generate images'], shoot: ['영상 만들기', 'Generate video'], voice: ['음성으로 읽기', 'Generate speech'], hear: ['받아쓰기', 'Transcribe'], tidy: ['받아쓴 글 다듬기', 'Clean up the transcript'], compose: ['음악 만들기', 'Generate music'] };
 const st = (l, kind, d, n, i, out, more = {}) => ({ l, kind, d, n, i, out, ...more }), CODE = { cache: .85, live: 1 };
 const FRAMES = {
   W1: [20, [st('write', 'write', 0, 1, 1500, 500)]], T1: [3, [st('tr', 'translate', 0, 1, 300, 80)]], T: [60, [st('tr', 'translate', 0, 1, 2500, 1500), st('check', 'review', -.5, 1, 4000, 800)]],
@@ -54,17 +57,27 @@ const FRAMES = {
   R: [60, [st('read', 'extract', -2.5, 1, 8000, 800), st('judge', 'review', 0, 1, 1e4, 1500)]], S: [40, [st('short', 'extract', 0, 1, 12e3, 900)]], E: [5, [st('pull', 'extract', 0, 1, 3000, 400), st('look', 'review', 1, .05, 3500, 300)]], L: [3, [st('sort', 'classify', 0, 1, 900, 60)]],
   P: [60, [st('plan', 'analyze', 0, 1, 2500, 1800)]], Q: [30, [st('talk', 'write', 0, 8, 2500, 350, { cache: .6, live: 1 })]],
   C1: [120, [st('code', 'code', 0, 6, 12e3, 1200, CODE), st('test', 'code', -.5, 4, 14e3, 700, CODE)]], C: [480, [st('design', 'analyze', .5, 1, 2e4, 4000), st('code', 'code', 0, 30, 5e4, 1500, CODE), st('test', 'code', -.5, 14, 5e4, 1000, CODE), st('judge', 'review', 0, 1, 4e4, 2500)]],
+  // 매체 작업. 매체 단계의 n 은 분량 하나마다 만드는 수이고 out 은 한 번에 만드는 양(그림은 장, 영상과 받아쓰기는 초, 읽기는 글자, 음악은 곡의 길이 초)이다. 시간은 글로 하는 단계의 것이다.
+  I: [10, [st('prompt', 'write', 0, 1, 800, 300), st('draw', 'image', 0, 1, 0, 1)]],
+  V: [1, [st('prompt', 'write', 0, 1, 1500, 600, { once: 1 }), st('shoot', 'video', 0, 1, 0, 1)]],
+  N: [1, [st('script', 'write', 0, 1, 2500, 1500, { once: 1 }), st('shoot', 'video', 0, 1, 0, 1), st('voice', 'speech', 0, 1, 0, 5)]],
+  AN: [2, [st('script', 'write', 0, 1, 4000, 2500, { once: 1 }), st('draw', 'image', 0, .2, 0, 1), st('shoot', 'video', 0, 1, 0, 1), st('voice', 'speech', 0, 1, 0, 5), st('compose', 'music', 0, 1, 0, 60, { once: 1 })]],
+  MV: [1, [st('script', 'write', 0, 1, 2500, 1200, { once: 1 }), st('compose', 'music', 0, 1, 0, 180, { once: 1 }), st('shoot', 'video', 0, 1, 0, 1)]],
+  SP: [.01, [st('voice', 'speech', 0, 1, 0, 1)]], LI: [.5, [st('hear', 'listen', 0, 1, 0, 60)]], LC: [1, [st('hear', 'listen', 0, 1, 0, 60), st('tidy', 'extract', 0, 1, 700, 500)]],
+  DUB: [2, [st('hear', 'listen', 0, 1, 0, 60), st('tr', 'translate', 0, 1, 700, 500), st('voice', 'speech', 0, 1, 0, 300)]],
+  MU: [15, [st('prompt', 'write', 0, 1, 800, 400), st('compose', 'music', 0, 1, 0, 30)]], SG: [30, [st('prompt', 'write', 0, 1, 1200, 800), st('compose', 'music', 0, 1, 0, 180)]],
   F: [60, [st('find', 'code', .5, 10, 35e3, 800, CODE), st('fix', 'code', 0, 6, 4e4, 1000, CODE)]], D: [240, [st('read', 'analyze', -.5, 1, 12e3, 1500), st('run', 'code', 0, 12, 25e3, 1200, CODE), st('sum', 'write', -.5, 1, 12e3, 1800)]]
 };
 // 분량이 쌓여 하나의 결과물이 되는 단위. 나머지는 하나씩 따로 맡긴다.
-const PILE = new Set(['page', 'day', 'quiz']);
+const PILE = new Set(['page', 'day', 'quiz', 'sec', 'min', 'char']);
 // 틀 하나를 사람이 mins 분 걸리는 일의 단계로 만든다. 한 번에 주고받는 양은 네 배까지만 늘리고, 그보다 긴 일은 나누어 여러 번 부른다.
 const SIZE = r => Math.min(4, Math.max(.3, r ** .6)), TURNS = r => Math.max(1, Math.ceil(r ** .8 / 4 - .05)), LEVEL = d => Math.min(7.5, Math.max(1, +d.toFixed(1))), tens = x => Math.round(x / 10) * 10;
 const frame = (key, mins, pile) => {
   const [base, steps] = FRAMES[key], k = mins / base, top = Math.min(7.5, Math.max(1.5, 3.4 + .63 * Math.log2(mins / 10))), size = x => tens(x * SIZE(k));
-  return steps.map(x => { const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n * TURNS(k), once = pile && x.once; return s(...L[x.l], x.kind, LEVEL(top + x.d), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); });
+  return steps.map(x => { if (isMedia(x.kind)) return s(...L[x.l], x.kind, 4, pile && x.once ? [x.n, 0] : [0, x.n], [0, 0], x.out);
+    const n = x.kind === 'code' || x.n > 1 ? Math.max(1, Math.round(x.n * k ** .8)) : x.n * TURNS(k), once = pile && x.once; return s(...L[x.l], x.kind, LEVEL(top + x.d), once ? [n, 0] : [0, n], once ? [x.i, 200] : [x.kind === 'code' ? x.i : size(x.i), 0], x.kind === 'code' ? x.out : size(x.out), x.cache, x.live); });
 };
-export const build = (row, group) => { const [id, key, min, unit, qty, ko, en, more = ''] = row.split('|'), u = unit || 'item', pile = PILE.has(u); return { ...T(id, ko, en, u, +qty || 1, frame(key, +min, pile)), time: [0, +min], each: !pile, group, more: more.split(';').filter(Boolean), frame: key }; };
+export const build = (row, group) => { const [id, key, min, unit, qty, ko, en, more = ''] = row.split('|'), u = unit || 'item', pile = PILE.has(u); const steps = frame(key, +min, pile); return { ...T(id, ko, en, u, +qty || 1, steps), time: [0, +min], each: !pile, group, more: more.split(';').filter(Boolean), frame: key, media: steps.some(x => isMedia(x.kind)) }; };
 // 사람이 걸리는 시간을 mins 로 고쳤을 때의 단계. 일이 길어지면 성공률만 떨어지는 것이 아니라 시킬 양도 늘어난다.
 // 틀로 만든 작업은 그 시간으로 다시 만들고, 단계를 손으로 적은 작업은 틀과 같은 비율로 늘리거나 줄인다.
 export const resized = (t, qty, mins) => {
@@ -75,7 +88,7 @@ const rows = t => t.trim().split('\n');
 export const PRESETS = GROUPS.flatMap(([ko, en, t]) => rows(t).map(x => build(x, [ko, en]))), GENERICS = rows(GENERIC).map(x => ({ ...build(x, null), generic: true }));
 export const TASKS = [...CORE, ...PRESETS, ...GENERICS];
 // 자주 맡기는 일부터 여러 날 걸리는 큰 일까지, 서로 다른 작업으로 하나씩. 두 언어의 순서를 맞춘다.
-export const EXAMPLES = [['영어 메일 답장 쓰기', '1시간 회의 녹취록 정리', '제주도 3박 4일 여행 계획', '투고 전 논문 원고 검토', '논문 30편 서베이 초안', '한 학기 강의자료 만들기', '일정 관리 앱 개발', '2D 액션 RPG 게임 개발'], ['Reply to an email', 'Notes from a 1-hour meeting', 'Plan a 4-day trip to Tokyo', 'Review my paper before submission', 'Draft a survey of 30 papers', 'Make lecture slides for a semester', 'Build a calendar app', 'Build a 2D action RPG']];
+export const EXAMPLES = [['영어 메일 답장 쓰기', '1시간 회의 녹취록 정리', '제주도 3박 4일 여행 계획', '투고 전 논문 원고 검토', '논문 30편 서베이 초안', '한 학기 강의자료 만들기', '일정 관리 앱 개발', '2D 액션 RPG 게임 개발', '30초 홍보 영상 만들기'], ['Reply to an email', 'Notes from a 1-hour meeting', 'Plan a 4-day trip to Tokyo', 'Review my paper before submission', 'Draft a survey of 30 papers', 'Make lecture slides for a semester', 'Build a calendar app', 'Build a 2D action RPG', 'Make a 30-second promo video']];
 export const taskById = Object.assign(Object.create(null), Object.fromEntries(TASKS.map(t => [t.id, t])));
 const squash = t => String(t).toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
 const grams = t => { t = squash(t).replace(/\d/g, ''); const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
@@ -92,7 +105,6 @@ export function amount(text, unit) {
 }
 // 위에서부터 처음 맞는 규칙을 쓴다. 무엇을 하려는지(번역, 분류)가 무엇에 대한 것인지(논문, 메일)보다 먼저다.
 const RULES = [
-  ['none', t => /(그림|이미지|사진|로고|일러스트|노래|음악|작곡|영상|동영상|유튜브|쇼츠|음성|목소리|더빙|받아쓰기|포스터|아이콘|\b(image|picture|photo|logo|illustration|song|music|video|audio|voice|podcast|drawing|poster)s?\b|\b(draw|transcri\w+)\b)/.test(t) && !/(논문|요약|요점|핵심|구독|조회수|번역|자막|가사|프롬프트|이름|제목|lyrics|prompt|title|대본|기획|분석|분류|회의|미팅|사이트|서비스|개발|프로그램|앱|문구|블로그|메일|스크립트|summar|translat|subtitle|script|analy|classif|meeting|website|\bapps?\b)/.test(t)],
   ['trans', /번역|영작|(영문|한글|영어|한국어|일본어|중국어)로|translat|locali[sz]/], ['label', /분류|라벨|태깅|태그|감성|감정 ?분석|스팸|classif|label|\btag|sentiment|spam/],
   ['chat', /챗봇|상담|문의 ?(응대|답변|처리)|chat ?bot|support bot|customer (support|service)/], ['rag', /질의 ?응답|문서 ?검색|사내.*(검색|질문|지식)|\brag\b|q&a|question answering|knowledge base/],
   ['course', t => /(한|\d) ?학기|주차|강좌|semester|\bcourse\b/.test(t) && /강의|수업|강좌|교안|자료|슬라이드|lecture|slides?|course|material/.test(t)],
@@ -124,9 +136,9 @@ const YIELD = .55;
 const SENSES = [[/사과(?!문|드|하|해|의 ?(말|글|편지|메일))/g, /키위|바나나|포도|딸기|과일|과수|농장|농사|주스|파이|잼|성분|칼로리|당도|껍질|깎|먹|맛있|품종|apple/, '과일'], [/(^|\s)차(?=[를는가\s]|$)/g, /녹차|홍차|마시|우려|찻|티백|카페인/, '$1음료'], [/(^|\s)배(?=[를는가\s]|$)/g, /과일|과수|껍질|깎|즙/, '$1과일'], [/주식(?=[으은이를\s]|$)/g, /쌀|밥|빵|식단|먹|옥수수/, '곡물']];
 const sense = text => SENSES.reduce((a, [w, near, kind]) => (near.test(a) ? a.replace(w, kind) : a), text);
 const EXPLAIN = /설명(?!서|글|문)|개념|원리|이론|차이|비유|쉽게|이해|explain|difference|concept|theory/;
-// 갈래: 분류기가 가려내는 일의 큰 종류. 작업은 저마다 한 갈래에 든다. 답을 듣는 일(ANS)과 말을 주고받는 일(TALK)은 작업을 짚어 정하고, 나머지는 작업의 틀을 따른다.
+// 갈래: 분류기가 가려내는 일의 큰 종류. 작업은 저마다 한 갈래에 든다. 답을 듣는 일(ANS)과 말을 주고받는 일(TALK)은 작업을 짚어 정하고, 나머지는 작업의 틀을 따른다. 그림(IMG), 영상(VID), 소리(AUD)는 매체 작업이다.
 const ANSWER = new Set('quickq explain g-ask wordmean smalltalk media kidsq install-help skincare repair baby pet counsel fortune homework langlearn health history legalq factcheck decide gameguide localfood'.split(' ')), TALKS = new Set(['roleplay', 'langtalk', 'interviewprep', 'tutor']);
-const BY_FRAME = { W1: 'WR', W: 'WR', P: 'PLAN', A: 'THINK', R: 'READ', E: 'READ', S: 'READ', L: 'READ', T: 'TR', T1: 'TR', Q: 'ANS', B: 'LOOK', F: 'CODE', D: 'DATA', C: 'CODE', C1: 'CODE' };
+const BY_FRAME = { I: 'IMG', V: 'VID', N: 'VID', AN: 'VID', MV: 'VID', SP: 'AUD', LI: 'AUD', LC: 'AUD', DUB: 'AUD', MU: 'AUD', SG: 'AUD', W1: 'WR', W: 'WR', P: 'PLAN', A: 'THINK', R: 'READ', E: 'READ', S: 'READ', L: 'READ', T: 'TR', T1: 'TR', Q: 'ANS', B: 'LOOK', F: 'CODE', D: 'DATA', C: 'CODE', C1: 'CODE' };
 const BY_ID = { survey: 'WR', report: 'WR', papersum: 'READ', docsum: 'READ', 'g-read': 'READ', paper: 'READ', review: 'CODE', extract: 'READ', law: 'READ', proof: 'WR', quiz: 'WR', trans: 'TR', minutes: 'READ', slides: 'WR', essay: 'WR', story: 'WR', 'g-write': 'WR', mail: 'WR', trip: 'PLAN', 'g-plan': 'PLAN', web: 'CODE', app: 'CODE', game: 'CODE', 'g-code': 'CODE', course: 'WR', bug: 'CODE', sec: 'CODE', data: 'DATA', label: 'READ', chat: 'CODE', rag: 'CODE', research: 'LOOK', 'g-analyze': 'THINK', 'g-look': 'LOOK', blog: 'WR' };
 export const familyOf = id => (ANSWER.has(id) ? 'ANS' : TALKS.has(id) ? 'TALK' : BY_ID[id] || BY_FRAME[taskById[id]?.frame] || '');
 // 글에서 읽어 낸 신호들: 규칙에 걸린 작업과 사전에서 가까운 작업들. 무엇을 고를지는 배운 값(classify.js)이 정한다.
@@ -135,19 +147,20 @@ export function signals(text, skip = []) {
   const many = rule === 'survey' && amount(t, U.paper) >= 20, builds = BUILDS.some(m => m.test(t)), writes = WRITES.some(m => m.test(t));
   const back = id => ((builds || writes) && TOPICAL.has(id)) || (writes && !builds && BUILDERS.has(id)) || (id === 'papertrans' && !/논문|초록|학회|저널|paper|abstract|journal/.test(t));
   // 규칙에 걸린 작업은 조금 앞세운다.
-  const list = finder.find(text, 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8);
-  return { rule, list, backrule: !!rule && rule !== 'none' && back(rule), explain: EXPLAIN.test(t) };
+  // 글자 수, 초, 곡처럼 분량을 적은 말은 작업을 찾는 데 쓰지 않는다. '2000자'의 '자'가 다른 낱말로 읽힌다.
+  const list = finder.find(text.replace(/\d[\d,.]*\s*(?:자|글자|초|곡)(?=\s|$)/g, ' '), 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8);
+  return { rule, list, backrule: !!rule && back(rule), explain: EXPLAIN.test(t) };
 }
-const judge = new Judge(MODEL, familyOf), ASKING = ['quickq', 'explain'], GENERAL = { ANS: 'g-ask', WR: 'g-write', READ: 'g-read', CODE: 'g-code', PLAN: 'g-plan', THINK: 'g-analyze', LOOK: 'g-look' };
-// 비슷한 지난 결과가 있으면 그 단계를 쓴다. 없으면 후보들에 점수를 매겨 가장 높은 작업을 고른다. unsupported 는 글 모델로 할 수 없는 일이다.
+const judge = new Judge(MODEL, familyOf), ASKING = ['quickq', 'explain'], GENERAL = { ANS: 'g-ask', WR: 'g-write', READ: 'g-read', CODE: 'g-code', PLAN: 'g-plan', THINK: 'g-analyze', LOOK: 'g-look', IMG: 'image', VID: 'video' };
+// 비슷한 지난 결과가 있으면 그 단계를 쓴다. 없으면 후보들에 점수를 매겨 가장 높은 작업을 고른다.
 // skip: 사전에 없는 셈 칠 작업. by: 다른 값으로 만든 Judge. 둘 다 정확도를 재는 데만 쓴다(scripts/unknown.mjs, scripts/learn/check.mjs).
 export function match(text, log = [], skip = [], by = judge) {
   const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
-  const sig = signals(text, skip), [best] = by.rank(text, sig, skip), far = best.s < NEARBY; if (best.id === 'X') return { task: taskById.general, unsupported: true, near: [] };
+  const sig = signals(text, skip), [best] = by.rank(text, sig, skip), far = best.s < NEARBY;
   const near = id => ({ task: taskById[id], near: sig.list.map(x => x.id).filter(x => x !== id).slice(0, 4) });
   if (!far) return { ...near(best.id), sure: best.s >= SURE && sig.list[0].id === best.id };
   // 사전에 가까운 작업이 없을 때. 묻는 말이 뚜렷하면 간단한 질문(설명을 바라면 설명 듣기)으로 본다.
   const asking = ASKING.includes(best.id); if (asking && best.p >= CLEAR) return near(ASKING.filter(id => !skip.includes(id))[+sig.explain] || best.id);
   // 그 밖에는 갈래만 믿고 그 갈래의 일반 작업으로 어림한다. 잘못 짚은 작은 작업으로 계산하면 비용이 수백 배까지 어긋난다(scripts/learn/check.mjs).
-  const wide = GENERAL[familyOf(best.id)]; return { ...near(wide && !skip.includes(wide) ? wide : best.id), none: true };
+  const wide = GENERAL[familyOf(best.id)]; const id = wide && !skip.includes(wide) ? wide : best.id; return { ...near(id), none: !taskById[id].media };
 }

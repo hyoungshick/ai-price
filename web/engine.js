@@ -1,9 +1,22 @@
 // 견적 계산. 화면과 서버에 기대지 않으며 시험도 이 파일을 그대로 쓴다.
 export const KINDS = ['extract', 'classify', 'translate', 'write', 'analyze', 'review', 'code'];
+// 글 모델이 아니라 그림, 영상, 음성 읽기, 받아쓰기, 음악 모델이 하는 단계. 값은 토큰이 아니라 장, 초, 글자, 초, 곡마다 매긴다.
+export const MEDIA = ['image', 'video', 'speech', 'listen', 'music'], ALL = [...KINDS, ...MEDIA];
+export const isMedia = kind => MEDIA.includes(kind);
+// 이 모델이 이 단계를 할 수 있는지. 매체 단계는 그 매체의 모델만, 글 단계는 글 모델만 한다. 음악은 곡마다 값을 매기고 out 은 곡의 길이(초)여서, 모델이 만드는 길이(len)보다 긴 곡은 못 맡긴다.
+export const can = (st, m) => (isMedia(st.kind) ? m.media === st.kind && !(m.len < st.out) : !m.media);
+// 한 번 만든 것이 쓸 만할 비율. 실측이 아니라 어림이다.
+// 영상: 기록이 남은 제작 사례에서 쓸 만한 컷 하나에 평균 3번 만들었다(invideo, 2026, Seedance 2.0). 그 모델의 점수에서 3분의 1이 되도록 1위의 값을 .5 로 두었다.
+// 그림: 사람들은 네 번쯤 만들면 쓸 만한 것이 나오리라 본다(Adobe 설문). 흔히 쓰는 모델이 1위보다 200점쯤 낮다고 보면 1위는 .5 다.
+// 읽기, 받아쓰기, 음악은 근거가 될 자료를 찾지 못해 어림했다. 품질 점수표도 없어 모델마다 같은 값을 쓴다.
+export const TAKE = { image: .5, video: .5, speech: .8, listen: .9, music: .4 };
+// 점수 1은 순위 점수 40점이다. 1위(10)와 견주어 이길 비율의 두 배를 곱한다. 점수가 없으면 1위와 같다고 본다.
+export const take = (m, kind) => Math.min(.95, TAKE[kind] * 2 / (1 + 10 ** ((10 - (m.cap?.[kind] ?? 10)) / 10)));
 // 단계 종류마다 [글쓰기, 웹 개발, 에이전트] 순위를 섞는 비율. 글쓰기 순위는 취향의 영향이 커서 낮게 둔다.
 const MIX = { extract: [.2, 0, .8], classify: [.2, 0, .8], translate: [.35, 0, .65], write: [.35, 0, .65], analyze: [.15, 0, .85], review: [.15, 0, .85], code: [0, .5, .5] };
 // 재 보지 않은 항목이 있으면 그 비중만큼 낮춰 잡는다.
 export const ability = (m, kind) => {
+  if (isMedia(kind)) return m.cap?.[kind] ?? 10;
   let a = 0, w = 0; ['text', 'webdev', 'agent'].forEach((b, i) => { const x = MIX[kind][i]; if (x && m.cap[b] != null) { a += x * m.cap[b]; w += x; } });
   if (!w) { const v = Object.values(m.cap); a = v.reduce((p, c) => p + c, 0) / v.length; return Math.max(.5, a - 1.5); } return Math.max(.5, a / w - 1.5 * (1 - w));
 };
@@ -41,7 +54,9 @@ export const table = list => Object.assign(Object.create(null), Object.fromEntri
 export class Quote {
   // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, each: 하나씩 따로 맡기는 일인지, edits: 하나마다 고쳐 달라고 할 횟수, opt: {models, svcs, all, one, max, own, batch, cache}
   constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, each = false, edits = 0, opt = {} }) {
-    Object.assign(this, { each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes }); this.load = steps.reduce((a, s) => a + load(s), 0) || 1;
+    Object.assign(this, { each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes });
+    // 사람이 걸리는 시간은 글로 하는 단계들의 것이다. 매체 단계의 성공률은 시간이 아니라 모델의 품질 점수로 정한다.
+    this.load = steps.reduce((a, s) => a + (isMedia(s.kind) ? 0 : load(s)), 0) || 1;
     this.opt = { models: null, svcs: [], all: false, one: false, own: [], batch: false, cache: true, max: 2, ...opt };
     this.models = models; this.byId = table(models);
     this.allowed = models.filter(m => (!this.opt.models || this.opt.models.includes(m.id)) && (!this.opt.svcs.length || this.opt.svcs.includes(m.svc)));
@@ -55,6 +70,7 @@ export class Quote {
   }
   // 한 단계의 토큰과 비용을 항목별로 나눈다.
   parts(st, m, raw = false) {
+    if (isMedia(st.kind)) { const n = calls(st, this.qty), units = n * (st.kind === 'music' ? 1 : st.out), cost = units * (m.u || 0) * (raw ? 1 : this.calib.k); return { calls: n, units, input: 0, cached: 0, output: 0, reasoning: 0, tokens: 0, inputCost: 0, cachedCost: 0, outputCost: cost, cost }; }
     const n = calls(st, this.qty), inp = at(st.in, this.qty), hit = this.opt.cache ? st.cache : 0, L = m.long && inp > m.long[0] ? m.long : [0, 1, 1];
     const t = { calls: n, input: n * inp * (1 - hit), cached: n * inp * hit, output: n * st.out, reasoning: n * st.out * thinking(st.d) };
     const f = (this.opt.batch && !st.live ? m.batch : 1) * (raw ? 1 : this.calib.k) / 1e6;
@@ -62,7 +78,7 @@ export class Quote {
     return { ...t, tokens: t.input + t.cached + t.output + t.reasoning, ...c, cost: c.inputCost + c.cachedCost + c.outputCost };
   }
   // 일 전체의 성공률을 단계의 몫만큼 나눈다. 한 모델이 다 하면 단계를 어떻게 나누어도 곱이 일 전체의 성공률과 같다.
-  prior(st, m) { return curve(this.minutes, ability(m, st.kind), st.kind) ** (load(st) / this.load); }
+  prior(st, m) { return isMedia(st.kind) ? take(m, st.kind) : curve(this.minutes, ability(m, st.kind), st.kind) ** (load(st) / this.load); }
   // 처음에는 사람이 걸리는 시간과 능력으로 어림하고, 비슷한 단계의 기록이 쌓일수록 그 결과를 따라간다.
   success(st, m) {
     let a = 6 * this.prior(st, m), b = 6;
@@ -75,29 +91,35 @@ export class Quote {
   // 이 단계와 모델의 추정에 쓰인 실제 기록 수
   evidence(st, m) { const hit = (kind, model) => kind === st.kind && model === m.id; return this.log.reduce((a, x) => a + (x.steps.some(s => hit(s.kind, s.model)) ? 1 : 0), 0) + this.shared.cells.reduce((a, c) => a + (hit(c[1], c[3]) ? c[5] : 0), 0); }
   // 구독 화면에서 손으로 할 만한 횟수인지. 한 번에 30회(코딩 도구는 500회), 한 달에 그 30배까지로 본다. 따로 맡기는 코딩은 하나를 한 번으로 센다.
-  chatable(st, times = 1) { const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return (this.each && st.kind === 'code' ? n / this.qty : n) <= top && n * times <= top * 30; }
-  planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
-  fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
-  option(st, m) { const plan = this.planFor(st, m), cost = this.parts(st, m).cost; return { id: m.id, plan: plan?.id, c: plan ? 0 : cost, u: plan ? cost * SHADE : cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
+  chatable(st, times = 1) { if (isMedia(st.kind)) return true; const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return (this.each && st.kind === 'code' ? n / this.qty : n) <= top && n * times <= top * 30; }
+  planFor(st, m) { return !isMedia(st.kind) && this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
+  fits(st, m) { return can(st, m) && (isMedia(st.kind) || !m.ctx || at(st.in, this.qty) + st.out <= m.ctx); }
+  // p 는 첫 시도 성공률. 매체 단계는 쓸 만한 것이 나올 때까지 그 단계만 다시 만든다고 보아, 다시 만드는 값 r 을 따로 셈하고 일 전체를 다시 하는 비율 q 에서는 뺀다.
+  option(st, m) { if (!this.fits(st, m)) return { id: m.id, c: 0, u: 0, p: 0, q: 0, r: 0 }; const plan = this.planFor(st, m), cost = this.parts(st, m).cost, p = this.success(st, m), media = isMedia(st.kind); return { id: m.id, plan: plan?.id, c: plan ? 0 : cost, u: plan ? cost * SHADE : cost, p, q: media ? 1 : p, r: media && p > 0 ? cost * (1 / p - 1) : 0 }; }
   // 구독으로 하는 단계가 구독마다 얼마나 쓰는지. worth 는 같은 양을 API 로 썼을 때의 금액이다. work: [[조합, 몇 번], ...]
   planUse(work) {
     const by = new Map(); for (const [pick, k] of work) this.steps.forEach((st, i) => { const m = this.byId[pick[i]], plan = this.planFor(st, m); if (!plan) return; const p = this.parts(st, m), u = by.get(plan) || { plan, tokens: 0, worth: 0 }; u.tokens += p.tokens * k; u.worth += p.cost * k; by.set(plan, u); });
     return [...by.values()];
   }
-  total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, u: a.u + o.u, p: a.p * o.p }; }, { c: 0, u: 0, p: 1 }); }
+  total(pick) { return this.steps.reduce((a, st, i) => { const o = this.option(st, this.byId[pick[i]]); return { c: a.c + o.c, u: a.u + o.u, p: a.p * o.p, q: a.q * o.q, r: a.r + o.r }; }, { c: 0, u: 0, p: 1, q: 1, r: 0 }); }
   // 비용과 완수율에서 서로 밀리지 않는 조합만 남긴다. max 는 함께 쓸 서비스 수의 한도(0 은 제한 없음)이고,
   // all 이면 고른 서비스를 모두 한 번 이상 쓴다.
   frontier() {
     if (!this.steps.length || !this.allowed.length) return [];
-    if (this.opt.one) return pareto(this.allowed.map(m => { const pick = this.steps.map(() => m.id); return { ...this.total(pick), pick }; }).filter(x => x.p > 0));
+    // 하나만 쓰기: 글 단계는 글 모델 하나가, 매체 단계는 매체마다 모델 하나가 맡는다.
+    if (this.opt.one) {
+      const groups = [...new Set(this.steps.map(st => (isMedia(st.kind) ? st.kind : '')))]; let F = [{ c: 0, u: 0, p: 1, q: 1, r: 0, by: {} }];
+      for (const g of groups) { const idx = this.steps.map((st, i) => i).filter(i => (isMedia(this.steps[i].kind) ? this.steps[i].kind : '') === g), next = []; for (const m of this.allowed) { const o = idx.map(i => this.option(this.steps[i], m)); if (o.some(x => !(x.p > 0))) continue; for (const f of F) next.push({ c: f.c + o.reduce((a, x) => a + x.c, 0), u: f.u + o.reduce((a, x) => a + x.u, 0), p: o.reduce((a, x) => a * x.p, f.p), q: o.reduce((a, x) => a * x.q, f.q), r: f.r + o.reduce((a, x) => a + x.r, 0), by: { ...f.by, [g]: m.id } }); } F = pareto(next).slice(0, 400); }
+      return F.map(({ by, ...f }) => ({ ...f, pick: this.steps.map(st => by[isMedia(st.kind) ? st.kind : '']) }));
+    }
     const { all, svcs } = this.opt, need = all ? svcs : [], max = this.opt.max && Math.max(this.opt.max, need.length); if (need.length > this.steps.length) return [];
     const track = max ? [...new Set(this.allowed.map(m => m.svc))] : need, bitOf = v => (track.includes(v) ? 1 << track.indexOf(v) : 0), must = need.reduce((a, v) => a | bitOf(v), 0), count = x => { let n = 0; for (; x; x &= x - 1) n++; return n; };
-    let F = new Map([[0, [{ c: 0, u: 0, p: 1, pick: [] }]]]);
+    let F = new Map([[0, [{ c: 0, u: 0, p: 1, q: 1, r: 0, pick: [] }]]]);
     for (const st of this.steps) {
       const groups = new Map(), next = new Map();
       for (const m of this.allowed) { const bit = bitOf(m.svc), o = this.option(st, m); if (o.p > 0) groups.set(bit, [...(groups.get(bit) || []), o]); }
       for (const [bit, l] of groups) groups.set(bit, pareto(l));
-      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, u: f.u + o.u, p: f.p * o.p, pick: [...f.pick, o.id] }); next.set(k, l); }
+      for (const [mask, list] of F) for (const [bit, opts] of groups) { const k = mask | bit; if (max && count(k) > max) continue; const l = next.get(k) || []; for (const f of list) for (const o of opts) l.push({ c: f.c + o.c, u: f.u + o.u, p: f.p * o.p, q: f.q * o.q, r: f.r + o.r, pick: [...f.pick, o.id] }); next.set(k, l); }
       // 어떤 조건이 들어와도 일의 양이 정해진 한도를 넘지 않게 전체 몫을 나눠 갖는다.
       const cap = Math.max(4, Math.min(600, Math.floor(5000 / next.size)));
       F = new Map([...next].map(([k, l]) => { l = pareto(l); if (l.length > cap) { const g = l.length / cap; l = l.filter((_, i) => !i || i === l.length - 1 || Math.floor(i / g) !== Math.floor((i - 1) / g)); } return [k, l]; }));
@@ -108,13 +130,15 @@ export class Quote {
   best(F = this.frontier()) { const peak = pct(F[F.length - 1]); return least(F.filter(f => pct(f) === peak), f => f.u); }
   // 완성까지 드는 비용. x 로 처음 하고(first), 실패한 만큼은 잘못을 짚어 주며 될 때까지 best 로 다시 하고(redo), 된 것을 원하는 대로 고친다(edit).
   // 사람이 짚어 주므로 다시 할 때마다 best 의 성공률만큼 된다고 본다. k 는 best 로 다시 하는 평균 횟수, m 은 고치는 양까지 넣은 배수다.
-  finish(x, best) { const k = (1 - x.p) / best.p, m = 1 + EDIT * this.edits, redo = k * best.c; return { c: (x.c + redo) * m, u: (x.u + k * best.u) * m, first: x.c, redo, edit: (x.c + redo) * (m - 1), best, work: [[x.pick, m], [best.pick, k * m]] }; }
+  // 매체 단계는 그 단계만 다시 만든다(retake). 글 단계가 실패하면 best 로 일 전체를 다시 하고, 그때의 매체 단계도 다시 만드는 값까지 든다.
+  finish(x, best) { const xq = x.q ?? x.p, xr = x.r || 0, br = best.r || 0, k = (1 - xq) / (best.q ?? best.p), m = 1 + EDIT * this.edits, redo = k * (best.c + br), all = x.c + xr + redo; return { c: all * m, u: (x.u + xr + k * (best.u + br)) * m, first: x.c, retake: xr, redo, edit: all * (m - 1), best, work: [[x.pick, m], [best.pick, k * m]] }; }
   // 실패한 것을 넘겨받을 조합. 비용 상한이 있으면 그 안에서 끝낼 수 있는 것 가운데 고른다.
   closer(maxC = Infinity, F = this.frontier()) { F = F.filter(f => f.p > 0 && this.finish(f, f).c <= maxC); return F.length ? this.best(F) : null; }
   // 조건에 맞는 목록. 없으면 성공률, 비용 상한의 차례로 조건을 풀어 가장 가까운 것을 보여 준다. exact 는 조건을 다 지켰는지다.
   near({ minP = 0, maxC = Infinity } = {}) { const items = this.list({ minP, maxC }); if (items.length) return { items, exact: true }; const wide = this.list({ maxC }); return { items: wide.length ? wide : this.list(), exact: false }; }
+  // 성공률 조건은 일 전체를 다시 하지 않아도 될 비율(q)로 본다. 매체 단계를 다시 만드는 값은 비용에 들어 있다.
   list({ minP = 0, maxC = Infinity } = {}) {
-    const front = this.frontier(), best = this.closer(maxC, front), ok = f => pct(f) >= Math.round(minP * 100); if (!best || !ok(best)) return [];
+    const front = this.frontier(), best = this.closer(maxC, front), ok = f => Math.round((f.q ?? f.p) * 100) >= Math.round(minP * 100); if (!best || !ok(best)) return [];
     const all = front.map(f => ({ ...f, done: this.finish(f, best) })).filter(f => f.done.c <= maxC * (1 + 1e-9)), F = all.filter(ok); const items = [], seen = new Map();
     const add = (f, badge) => { const key = f.pick.join(), old = seen.get(key); if (old) { if (badge) old.badges.push(badge); return; } const x = { ...f, badges: badge ? [badge] : [], one: new Set(f.pick).size === 1 }; seen.set(key, x); items.push(x); };
     if (F.length) {
@@ -137,10 +161,12 @@ export function sortItems(items, by, once = false) {
   const f = { rec: (a, b) => mark(a) - mark(b) || band(a) - band(b) || a.done.u - b.done.u, low: (a, b) => cost(a) - cost(b) || b.p - a.p, top: (a, b) => b.p - a.p || cost(a) - cost(b) }[by];
   return [...items].sort(f);
 }
+// 받은 모델 목록을 쓸 수 있는지. 글 모델은 토큰 값과 능력 점수가, 매체 모델은 단위 값이 있어야 한다.
+export const sound = c => c?.models?.length > 5 && c.rate > 0 && Number.isFinite(Date.parse(c.checked)) && !!c.boards && c.models.every(m => m.id && m.svc && m.name && m.cap && (m.media ? MEDIA.includes(m.media) && m.u > 0 : m.i > 0 && m.o > 0 && m.c >= 0 && Object.keys(m.cap).length > 0)) && c.models.filter(m => !m.media).length > 5;
 const finite = (v, d, a = 0, b = 1e12) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);
 // 브라우저에 저장된 기록과 받은 기록은 여기서만 받아들인다.
 export function clean(x, tpls) {
   if (!x || !Array.isArray(x.steps) || !x.steps.length || !Object.hasOwn(DONE, x.outcome)) return null; const pair = v => (Array.isArray(v) ? [finite(v[0], 0), finite(v[1], 0)] : [1, 0]);
-  const steps = x.steps.slice(0, 12).map(s => ({ name: typeof s?.name === 'string' ? s.name.slice(0, 60) : '', key: Number.isInteger(s?.key) ? s.key : -1, kind: KINDS.includes(s?.kind) ? s.kind : 'write', d: finite(s?.d, 5, 0, 10), n: pair(s?.n), in: pair(s?.in), out: finite(s?.out, 500), cache: finite(s?.cache, 0, 0, 1), live: s?.live ? 1 : 0, model: String(s?.model || '').slice(0, 24), ver: String(s?.ver || '').slice(0, 12) }));
+  const steps = x.steps.slice(0, 12).map(s => ({ name: typeof s?.name === 'string' ? s.name.slice(0, 60) : '', key: Number.isInteger(s?.key) ? s.key : -1, kind: ALL.includes(s?.kind) ? s.kind : 'write', d: finite(s?.d, 5, 0, 10), n: pair(s?.n), in: pair(s?.in), out: finite(s?.out, 500), cache: finite(s?.cache, 0, 0, 1), live: s?.live ? 1 : 0, model: String(s?.model || '').slice(0, 24), ver: String(s?.ver || '').slice(0, 12) }));
   return { id: String(x.id || ''), task: String(x.task || '').slice(0, 200), tpl: tpls.has(x.tpl) ? x.tpl : 'general', qty: finite(x.qty, 1, 1), steps, outcome: x.outcome, bad: Number.isInteger(x.bad) && x.bad < steps.length ? x.bad : -1, cost: finite(x.cost, 0), est: finite(x.est, 0), at: finite(x.at, 0, 0, 1e14) };
 }

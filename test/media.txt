@@ -1,0 +1,167 @@
+강아지 그림 그려줘|image
+로고 만들어줘|logo
+우리 가게 로고 디자인해줘|logo
+고양이 사진 만들어줘|image
+이미지 생성해줘|image
+바다 풍경 이미지 그려줘|image
+캐릭터 일러스트 그려줘|charart,image
+유튜브 썸네일 이미지 만들어줘|thumbnail
+프로필 사진 만들어줘|charart,image
+포스터 디자인해줘|poster,image
+행사 포스터 만들기|poster,image
+노래 만들어줘|song,bgm
+생일 축하 노래 작곡해줘|song,bgm
+배경음악 만들어줘|bgm,song
+이 글을 음성으로 읽어줘|narration
+목소리로 녹음해줘|narration
+영상 만들어줘|video,shorts
+홍보 영상 제작|advideo,video,shorts
+쇼츠 영상 편집해줘|videoedit,video
+동영상에 자막 입혀서 영상으로 뽑아줘|videoedit,captions
+녹음 파일 받아쓰기|transcribe
+이 사진 보정해줘|photoedit,image
+사진 배경 지워줘|photoedit,image
+증명사진 합성해줘|photoedit,image
+앱 아이콘 그려줘|icon,image
+웹툰 그림 그려줘|comicart,image
+여자아이를 그려줘|image
+풍경화 한 장 그려줘|image
+귀여운 이모티콘 그려줘|icon,image
+명함 디자인 이미지로|poster,image
+3초짜리 애니메이션 영상 만들어줘|animation,video
+AI 커버 노래 만들어줘|song,bgm
+더빙해줘|dubbing,narration
+피아노 연주곡 만들어줘|bgm,song
+그림 한 장만|image
+draw a cat|image
+draw me a picture of a dragon|image
+generate an image of a sunset|image
+create a logo for my bakery|logo
+make a poster for the school festival|poster,image
+design an app icon|icon,image
+create an image of a blue bear|image
+make a song about summer|song,bgm
+compose background music|bgm,song
+generate a video of a dancing robot|video,shorts
+make a short video ad|advideo,video,shorts
+edit this photo|photoedit,image
+remove the background from my picture|photoedit,image
+read this text aloud|narration
+record a voice over|narration
+create an illustration of a castle|image
+paint a landscape|image
+make an album cover image|thumbnail
+turn my photo into anime style|photoedit,image
+generate a profile picture|charart,image
+transcribe this audio file|transcribe
+make a thumbnail image for youtube|thumbnail
+create a 10 second animation|animation,video
+sing a song for me|song,bgm
+draw a character sheet|charart,image
+로고 제작|logo
+로고 시안 3개|logo
+캐릭터 그림|charart,image
+상품 이미지 제작|prodphoto,image
+일러스트 그리기|image
+웹툰 그리기|comicart,image
+이모티콘 제작|icon,image
+인물 사진 합성|photoedit,image
+사진 화질 개선|photoedit,image
+사진 색 보정|photoedit,image
+사진 배경 제거|photoedit,image
+영상 편집|videoedit,video
+유튜브 영상 편집|videoedit,video
+쇼츠 영상 만들기|shorts,video
+홍보 영상 만들기|advideo,video,shorts
+뮤직비디오 제작|musicvideo,video
+애니메이션 만들기|animation,video
+동영상 제작|video,shorts
+배경음악 작곡|bgm,song
+노래 작곡|song,bgm
+자장가 불러줘|bgm,song
+음성 합성|narration
+내 목소리로 읽어주기|narration
+오디오북 녹음|narration
+통화 녹음 받아쓰기|transcribe
+인터뷰 음성 받아쓰기|transcribe
+포스터 디자인|poster,image
+전단지 이미지 만들기|poster,image
+명함 디자인|poster,image
+배너 이미지 제작|thumbnail
+유튜브 썸네일 만들기|thumbnail
+앨범 커버 그리기|thumbnail
+초상화 그려줘|image
+색칠 공부 그림|comicart,image
+3D 캐릭터 이미지|charart,image
+logo design|logo
+draw a portrait|image
+make a poster|poster,image
+photo retouching|photoedit,image
+remove photo background|photoedit,image
+video editing|videoedit,video
+make a youtube video|shorts,video
+create a music video|musicvideo,video
+compose a song|song,bgm
+make background music|bgm,song
+text to speech|narration
+voice recording|narration
+transcribe an interview recording|transcribe
+design a banner image|thumbnail
+make an animation|animation,video
+generate a picture of a dog|image
+create an album cover|thumbnail
+edit my video|videoedit,video
+make a meme image|icon,image
+draw a comic|comicart,image
+유튜브 영상 요약|ytsum
+유튜브 영상 3개 요약해줘|ytsum
+영상 자막 번역|subtitle
+드라마 자막 영어로 번역|subtitle
+유튜브 대본 써줘|ytscript
+쇼츠 대본 5개|ytscript
+영상 기획안 만들기|vidplan
+광고 영상 콘티 짜줘|vidplan
+노래 가사 써줘|poem
+이미지 생성 프롬프트 써줘|imgprompt
+미드저니 프롬프트 만들어줘|imgprompt
+사진 정리 앱 만들기|app,mobile,desktop
+이미지 크기 줄이는 파이썬 코드|script,g-code
+음악 추천 사이트 만들기|web,app
+논문 그림 그리기|figure
+영상 조회수 분석|data,ytsum,g-analyze
+write lyrics for a love song|poem
+summarize this youtube video|ytsum
+translate video subtitles into Korean|subtitle
+write a youtube script about coffee|ytscript
+write a prompt for an image generator|imgprompt
+python code to resize images|script,g-code
+build a photo sharing app|app,mobile,web
+애니메이션 제작|animation,video
+1분짜리 애니메이션 만들기|animation,video
+일본 애니메이션 풍 단편 만들기|animation,video
+제품 소개 영상 30초|advideo,video,shorts
+틱톡 영상 만들기|shorts,video
+릴스 영상 제작|shorts,video
+영상 자막 만들기|captions,transcribe
+강의 영상 자막 달기|captions,transcribe
+영어 영상 한국어 더빙|dubbing
+인터뷰 영상 더빙|dubbing
+2시간 강의 녹음 받아쓰기|transcribe
+음성 파일 글로 바꿔줘|transcribe
+내레이션 녹음 2000자|narration
+대본 읽어주는 음성 만들기|narration
+팟캐스트 오프닝 음악|bgm,song
+게임 배경음악 3곡|bgm,song
+결혼식 축가 만들기|song,bgm
+상세페이지용 제품 사진|prodphoto,image
+쇼핑몰 상품 사진 배경 바꾸기|photoedit,prodphoto
+카카오톡 이모티콘 만들기|icon,image
+동화책 삽화 그리기|image,comicart
+make a 30 second product video|advideo,video,shorts
+create an animated short film|animation,video
+generate subtitles for this video|captions,transcribe
+dub this video into Spanish|dubbing
+turn this script into a voice over|narration
+compose a jingle for my podcast|bgm,song
+product photos for my online store|prodphoto,image
+design stickers for my brand|icon,image
