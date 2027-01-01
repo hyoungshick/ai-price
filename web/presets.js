@@ -148,6 +148,7 @@ iot|C|480|||스마트홈 자동화|Smart home automation|홈 어시스턴트;IoT
 blockchain|C|960|||스마트 계약 개발|Smart contract|블록체인;솔리디티;토큰 발행;solidity;blockchain;web3
 crypto|C|1440|||암호 라이브러리 구현|Cryptography implementation|동형암호;암호 알고리즘 구현;영지식 증명;homomorphic encryption;zero-knowledge;encryption library
 tradebot|C|960|||자동매매 프로그램|Trading bot|주식 자동매매;백테스트;코인 봇;algorithmic trading;backtest
+feature|C|240|||기존 코드에 기능 추가|Add a feature to existing code|기존 코드 수정;기능 하나 추가;기존 프로젝트에 기능 추가;코드에 기능 넣기;add a feature;implement a feature;new feature in existing codebase;feature request;extend existing code
 opensrc|C|360|||오픈소스 기여|Open-source contribution|풀 리퀘스트 올리기;깃허브 이슈 해결;fix a github issue;contribute to open source
 install-help|Q|30|||프로그램 설치와 사용법|Software setup help|프로그램 사용법;설정 방법;컴퓨터 문제;윈도우 오류;공유기 설정;how to install;computer problem;tech support
 `],
@@ -226,7 +227,7 @@ immigration|B|180|||이민과 유학 절차 조사|Moving or studying abroad|유
 `],
 ['돈과 소비', 'Money and shopping', `
 budget|P|60|||가계부와 예산 세우기|Personal budget|가계부;생활비 줄이기;저축 계획;월급 관리;monthly budget;savings plan;manage money
-stock|B|180|||기업과 종목 조사|Company and stock research|주식 분석;종목 분석;재무제표;배당주;stock analysis;financial statements;company research
+stock|BL|180|||기업과 종목 조사|Company and stock research|주식 분석;종목 분석;재무제표;배당주;stock analysis;financial statements;company research;공시 자료 분석;사업보고서 분석;재무 분석 질문;실적 발표 분석;SEC filings;10-K analysis;earnings report analysis;financial analyst question
 invest|B|120|||투자 상품 비교|Compare investments|ETF 비교;연금 저축;ISA;펀드;etf;retirement account;compare funds
 loan|B|60|||대출과 금리 비교|Compare loans|주택담보대출;전세 대출;이자 계산;mortgage;interest rate;refinance
 house|B|300|||집 구하기|Find a home|전셋집;아파트 매매;월세 구하기;청약;house hunting;rent an apartment;buy a house

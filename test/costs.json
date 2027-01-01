@@ -1,0 +1,225 @@
+{
+ "note": "공개된 실측 비용. cost 는 과제 하나에 실제로 든 API 비용(달러), tokens 는 과제 하나에 쓴 전체 토큰이다. 값은 각 출처의 표에서 옮겼다. id 가 있으면 지금 catalog 의 값을, 없으면 적힌 값(100만 토큰당 입력, 출력)과 같은 서비스의 캐시 비율을 쓴다.",
+ "sets": [
+  {
+   "id": "swe",
+   "name": "SWE-bench Verified (mini-SWE-agent)",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/swe_bench_verified",
+   "date": "2026-09-01",
+   "ask": "fix a bug in an open-source Python repository",
+   "what": "실제 GitHub 이슈 하나를 저장소에서 고치기",
+   "rows": [
+    {
+     "name": "Claude Opus 5",
+     "svc": "claude",
+     "i": 5,
+     "o": 25,
+     "cost": 1.29,
+     "tokens": 1090000
+    },
+    {
+     "name": "GLM 5.3",
+     "svc": "glm",
+     "i": 1.4,
+     "o": 4.4,
+     "cost": 0.34,
+     "tokens": 958220
+    },
+    {
+     "name": "Claude Fable 5",
+     "svc": "claude",
+     "i": 10,
+     "o": 50,
+     "cost": 2.05,
+     "tokens": 722570
+    },
+    {
+     "name": "Kimi K3",
+     "svc": "kimi",
+     "i": 3,
+     "o": 15,
+     "cost": 0.76,
+     "tokens": 883950
+    },
+    {
+     "name": "GPT-5.6 Luna",
+     "svc": "chatgpt",
+     "i": 0.2,
+     "o": 1.2,
+     "cost": 0.04,
+     "tokens": 780980
+    },
+    {
+     "name": "GLM 5.3 Flash",
+     "svc": "glm",
+     "i": 0.075,
+     "o": 0.25,
+     "cost": 0.02,
+     "tokens": 792800
+    },
+    {
+     "name": "Claude Opus 4.8",
+     "svc": "claude",
+     "i": 5,
+     "o": 25,
+     "cost": 1.92,
+     "tokens": 1610000
+    },
+    {
+     "name": "Grok 4.5",
+     "svc": "grok",
+     "i": 2,
+     "o": 6,
+     "cost": 0.54,
+     "tokens": 753840
+    },
+    {
+     "name": "Muse Spark 1.2",
+     "svc": "meta",
+     "i": 1.25,
+     "o": 4.25,
+     "cost": 0.55,
+     "tokens": 2380000
+    }
+   ],
+   "left": "DeepSeek V4 Flash 0731 은 적힌 가격(0.44/1.32)으로는 토큰 107만 개에 0.01달러가 나올 수 없어 뺐다. 나머지 모델은 출처에 가격이 함께 적힌 것만 넣었다."
+  },
+  {
+   "id": "vibe",
+   "name": "Vibe Code Bench v1.1",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/vibe-code",
+   "date": "2026-12-31",
+   "ask": "build a complete web app from a spec",
+   "what": "명세를 받아 웹앱 하나를 처음부터 만들기",
+   "rows": [
+    {
+     "id": "kimiflash",
+     "cost": 0.49,
+     "tokens": 19740000
+    },
+    {
+     "id": "astra",
+     "cost": 16.01,
+     "tokens": 21690000
+    },
+    {
+     "id": "fable",
+     "cost": 22.13,
+     "tokens": 34710000
+    },
+    {
+     "id": "sonnet",
+     "cost": 4.17,
+     "tokens": 9830000
+    },
+    {
+     "id": "opus",
+     "cost": 5.53,
+     "tokens": 4230000
+    },
+    {
+     "id": "neon",
+     "cost": 6.76,
+     "tokens": 18460000
+    },
+    {
+     "id": "sol",
+     "cost": 3.23,
+     "tokens": 13910000
+    },
+    {
+     "id": "haiku",
+     "cost": 6.07,
+     "tokens": 92490000
+    },
+    {
+     "id": "minimax",
+     "cost": 3.22,
+     "tokens": 47870000
+    },
+    {
+     "id": "carbon",
+     "cost": 8.25,
+     "tokens": 16860000
+    },
+    {
+     "id": "terra",
+     "cost": 6.0,
+     "tokens": 49210000
+    },
+    {
+     "id": "helium",
+     "cost": 2.1,
+     "tokens": 6760000
+    },
+    {
+     "id": "qwenmax",
+     "cost": 41.4,
+     "tokens": 31210000
+    },
+    {
+     "id": "dsflash",
+     "cost": 0.41,
+     "tokens": 28730000
+    }
+   ]
+  },
+  {
+   "id": "fin",
+   "name": "Finance Agent v2",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/fabv2",
+   "date": "2026-10-29",
+   "ask": "answer a financial analyst question from company SEC filings",
+   "what": "기업 공시를 찾아 읽고 재무 분석 질문 하나에 답하기",
+   "rows": [
+    {
+     "id": "spark",
+     "cost": 0.74,
+     "tokens": 950660
+    },
+    {
+     "id": "dsflash",
+     "cost": 0.21,
+     "tokens": 863300
+    },
+    {
+     "id": "grok",
+     "cost": 2.72,
+     "tokens": 1890000
+    },
+    {
+     "id": "luna",
+     "cost": 0.12,
+     "tokens": 1020000
+    },
+    {
+     "id": "haiku",
+     "cost": 1.64
+    }
+   ]
+  },
+  {
+   "id": "aa",
+   "name": "Coding Agent Index v2.1 (Claude Code, Codex)",
+   "by": "Artificial Analysis",
+   "url": "https://artificialanalysis.ai/agents/coding-agents/comparisons/claude-code-vs-codex",
+   "date": "2026-12",
+   "ask": "implement a hard feature in a large existing codebase",
+   "what": "실제 코딩 도구로 어려운 개발 과제 하나 하기(세 벤치마크 평균)",
+   "loose": "과제 구성이 섞여 있어 작업을 하나로 짚기 어렵다. 맞추는 데 쓰지 않고 따로 확인하는 데만 쓴다.",
+   "rows": [
+    {
+     "id": "fable",
+     "cost": 15.47
+    },
+    {
+     "id": "astra",
+     "cost": 6.2
+    }
+   ]
+  }
+ ]
+}

@@ -7,7 +7,11 @@ test('비용을 손으로 셈한 값과 맞춘다', () => {
   const m = { id: 'x', svc: 'x', i: 4, o: 20, c: .2, batch: .5, long: null, ctx: 1e6, cap: { text: 9 } }, a = new Quote({ models: [m], plans: [], tpl: 'survey', steps: taskById.survey.steps, qty: 100 });
   assert.ok(Math.abs(a.parts(taskById.survey.steps[0], m).cost - 100 * (2e4 * 4 + 1500 * 20) / 1e6) < 1e-9);
   const L = { ...m, i: .1, o: .5, long: [1e5, 5, 5] }; assert.ok(Math.abs(new Quote({ models: [L], plans: [], tpl: 'x', steps: [], qty: 1 }).parts({ ...taskById.survey.steps[0], n: [1, 0], in: [2e5, 0] }, L).cost - (2e5 * .5 + 1500 * 2.5) / 1e6) < 1e-9);
-  const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .15 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .85 * .2 / 1e6) < 1e-9);
+  const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .03 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .97 * .2 / 1e6) < 1e-9);
+  // 이어지는 코딩 단계: 호출 150번이면 캐시로 읽는 몫이 한도 97%까지 오르고 추론은 1/sqrt(150)로 준다. 호출 10번이면 적어 둔 85% 그대로다. 대화나 따로 읽는 단계는 그대로 둔다.
+  assert.ok(Math.abs(p.reasoning - 150 * taskById.app.steps[1].out * 3 / Math.sqrt(150)) < 1e-6);
+  const b = new Quote({ models: [m], plans: [], tpl: 'bug', steps: [], qty: 1 }), f = b.parts(taskById.bug.steps[0], m); assert.ok(Math.abs(f.cached / (f.cached + f.input) - .85) < 1e-9); assert.ok(Math.abs(f.reasoning - 10 * 800 * 3 / Math.sqrt(10)) < 1e-6);
+  const e = b.parts(taskById.explain.steps[0], m); assert.ok(Math.abs(e.cached / (e.cached + e.input) - taskById.explain.steps[0].cache) < 1e-9); assert.equal(b.loop(taskById.research.steps[0], 30), 1);
 });
 test('모든 작업에 추천, 품질 우선, 가성비가 있고 추천이 맨 앞에 온다', () => { for (const t of CORE) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of BADGES) assert.ok(f(b), t.id + b); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
 test('고른 조합보다 싸고 나은 조합이 없다', () => { const a = q('sec', { opt: { max: 0 } }); let F = [{ c: 0, p: 1 }]; for (const st of a.steps) F = F.flatMap(f => a.models.map(m => { const o = a.option(st, m); return { c: f.c + o.c, p: f.p * o.p }; })); for (const x of a.list().filter(x => x.badges.length)) assert.ok(!F.some(f => f.c < x.c - 1e-9 && f.p >= x.p)); });
@@ -154,3 +158,13 @@ test('대상과 할 일을 나누고, 뜻이 여럿인 말은 둘레를 보고 �
   for (const x of ['키위 사과 성분 알려줘', '사과 깎는 법', '버전이 몇이야', '전쟁의 원인은?']) assert.ok(['quickq', 'explain', 'g-ask', 'history', 'recipe'].includes(id(x)), x + ' ' + id(x));
   for (const x of ['사과문 써줘', '친구에게 보낼 사과 편지', '늦어서 사과하는 메일']) assert.equal(id(x), 'apology', x);
   assert.notEqual(id('사과 농장 홍보글'), 'apology'); assert.equal(id('신혼여행 어디로 갈까'), 'tripabroad'); assert.ok(['survey', 'papersum'].includes(id('논문 40편 요약해서 서베이 초안?'))); });
+
+test('어림한 비용이 공개된 실측 비용과 크게 어긋나지 않는다', async () => {
+  const { check } = await import('../scripts/costcheck.mjs'), { readFileSync } = await import('node:fs'), sets = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))).sets, want = { swe: 'bug', vibe: 'app', fin: 'stock', aa: 'feature' }, off = [];
+  for (const set of sets) {
+    const c = check(set); assert.equal(c.task.id, want[set.id], set.name); if (set.loose) continue;
+    // 맞추는 데 쓴 세 묶음: 어림과 실측의 중앙값이 2.2배 안, 쓰는 토큰은 1.6배 안이어야 한다.
+    assert.ok(c.median > 1 / 2.2 && c.median < 2.2, `${set.id} ${c.median}`); assert.ok(c.tokens > 1 / 1.6 && c.tokens < 1.6, `${set.id} 토큰 ${c.tokens}`); off.push(...c.rows.map(r => Math.max(r.k, 1 / r.k)));
+  }
+  assert.ok(off.filter(x => x <= 3).length / off.length >= .8, '3배 안');
+});

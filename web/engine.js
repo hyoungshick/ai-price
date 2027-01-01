@@ -40,6 +40,10 @@ const DONE = { done: 1, part: .5, fail: 0 };
 // 구독에 든 모델은 추가 비용이 0원이지만 사용 한도를 쓴다. 순서를 정할 때만 API 비용의 백만분의 1을 매겨,
 // 추가 비용이 같으면 구독을 덜 쓰는 쪽이 앞선다. u 는 순서를 정하는 값이고 c 는 실제로 더 내는 돈이다.
 const SHADE = 1e-6;
+// 길게 이어지는 작업에서 캐시로 읽히는 몫의 한도. 코딩 에이전트 실측에서 90~97%였다.
+const HIT = .97;
+// 기록이 없을 때 예상 범위의 폭. 공개된 실측 28건에서 실측/어림의 10%~90% 구간이 0.40~1.76배여서 0.4~2.5배로 둔다.
+const SPREAD = .9;
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
 // 비용이 10배가 되면 성공률이 이만큼(%포인트)은 올라야 더 비싼 조합이 가성비가 된다.
 export const WORTH = 7, NEAR = 5, BADGES = ['rec', 'top', 'low'];
@@ -66,13 +70,16 @@ export class Quote {
   #calib() {
     const mine = this.log.filter(x => x.tpl === this.tpl && x.cost > 0 && x.est > 0).map(x => Math.log(Math.min(5, Math.max(.2, x.cost / x.est))));
     const c = this.shared.calib.find(x => x[0] === this.tpl), n = c ? Math.min(20, c[1]) * .5 : 0, N = mine.length + n;
-    return { k: Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(.6 / Math.sqrt(N + 1)) };
+    return { k: Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(SPREAD / Math.sqrt(N + 1)) };
   }
+  // 도구를 쓰며 같은 맥락을 이어 가는 코딩 단계에서 한 번에 이어지는 호출 수. 하나씩 따로 맡기는 일은 하나마다 새로 시작한다.
+  // 호출이 이어질수록 앞 내용은 캐시에서 읽히고(새로 읽는 몫은 대략 2/호출 수), 호출마다의 추론은 짧아진다. 실측 비용과 견주어 정했다(scripts/costcheck.mjs).
+  loop(st, n) { return st.kind === 'code' && st.cache > 0 ? Math.max(1, this.each ? n / this.qty : n) : 1; }
   // 한 단계의 토큰과 비용을 항목별로 나눈다.
   parts(st, m, raw = false) {
     if (isMedia(st.kind)) { const n = calls(st, this.qty), units = n * (st.kind === 'music' ? 1 : st.out), cost = units * (m.u || 0) * (raw ? 1 : this.calib.k); return { calls: n, units, input: 0, cached: 0, output: 0, reasoning: 0, tokens: 0, inputCost: 0, cachedCost: 0, outputCost: cost, cost }; }
-    const n = calls(st, this.qty), inp = at(st.in, this.qty), hit = this.opt.cache ? st.cache : 0, L = m.long && inp > m.long[0] ? m.long : [0, 1, 1];
-    const t = { calls: n, input: n * inp * (1 - hit), cached: n * inp * hit, output: n * st.out, reasoning: n * st.out * thinking(st.d) };
+    const n = calls(st, this.qty), inp = at(st.in, this.qty), turns = this.loop(st, n), hit = this.opt.cache ? (turns > 1 ? Math.min(HIT, Math.max(st.cache, 1 - 2 / turns)) : st.cache) : 0, L = m.long && inp > m.long[0] ? m.long : [0, 1, 1];
+    const t = { calls: n, input: n * inp * (1 - hit), cached: n * inp * hit, output: n * st.out, reasoning: n * st.out * thinking(st.d) / Math.sqrt(turns) };
     const f = (this.opt.batch && !st.live ? m.batch : 1) * (raw ? 1 : this.calib.k) / 1e6;
     const c = { inputCost: t.input * m.i * L[1] * f, cachedCost: t.cached * m.c * L[1] * f, outputCost: (t.output + t.reasoning) * m.o * L[2] * f };
     return { ...t, tokens: t.input + t.cached + t.output + t.reasoning, ...c, cost: c.inputCost + c.cachedCost + c.outputCost };
