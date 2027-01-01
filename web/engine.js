@@ -1,4 +1,5 @@
 // 견적 계산. 화면과 서버에 기대지 않으며 시험도 이 파일을 그대로 쓴다.
+import { MEASURED } from './measured.js';
 export const KINDS = ['extract', 'classify', 'translate', 'write', 'analyze', 'review', 'code'];
 // 글 모델이 아니라 그림, 영상, 음성 읽기, 받아쓰기, 음악 모델이 하는 단계. 값은 토큰이 아니라 장, 초, 글자, 초, 곡마다 매긴다.
 export const MEDIA = ['image', 'video', 'speech', 'listen', 'music'], ALL = [...KINDS, ...MEDIA];
@@ -43,11 +44,12 @@ const SHADE = 1e-6;
 // 길게 이어지는 작업에서 캐시로 읽히는 몫의 한도. 코딩 에이전트 실측에서 90~97%였다.
 const HIT = .97;
 // 비용을 셈하는 식의 판. 식을 바꾸면 올린다. 예전 식으로 저장한 어림은 지금 어림과 견줄 수 없어 보정에 쓰지 않는다.
-export const FORMULA = 3;
-// 공개된 실측 비용이 있는 작업은 식의 결과에 이 값을 곱해 실측의 중앙값에 맞춘다. 값은 scripts/costcheck.mjs 가 내는 실측/어림이고, 시험이 어긋남을 잡는다.
-export const ANCHORS = { bug: .766, app: .384, stock: 1.389 };
-// 기록이 없을 때 예상 범위의 폭. 공개된 실측 28건에서 실측/어림의 10%~90% 구간이 0.40~1.76배여서 0.4~2.5배로 둔다.
-const SPREAD = .9;
+export const FORMULA = 4;
+// 예상 범위의 폭(로그, 80% 범위). 실측이 있는 작업과 모델은 그 값을 그대로 쓰지만 과제마다 드는 양이 달라 1.65배쯤의 폭을 둔다(만든 사람이 어림한 값).
+// 실측에서 배운 보정을 쓰는 곳은 다시 맞혀 본 오차(measured.js 의 spread)를, 견줄 실측이 없는 곳은 0.4~2.5배를 쓴다.
+const SPREAD = { known: .5, cell: MEASURED.spread.cell, frame: MEASURED.spread.frame, none: .9 };
+// 도구를 쓰며 이어 가는 틀. 실측이 없는 작업은 이 틀일 때만 실측에서 배운 보정을 쓴다. 글 한 편 쓰기처럼 한두 번에 끝나는 일은 견줄 실측이 없어 계산식 그대로다.
+const span = mins => Math.log2(Math.min(MEASURED.span[1], Math.max(MEASURED.span[0], mins)) / 240);
 const pareto = list => { list.sort((x, y) => x.u - y.u || y.p - x.p); let best = -1; return list.filter(x => x.p > best + 1e-9 && ((best = x.p), true)); };
 // 비용이 10배가 되면 성공률이 이만큼(%포인트)은 올라야 더 비싼 조합이 가성비가 된다.
 export const WORTH = 7, NEAR = 5, BADGES = ['rec', 'top', 'low'];
@@ -62,7 +64,7 @@ export const table = list => Object.assign(Object.create(null), Object.fromEntri
 export class Quote {
   // log: 내 기록, shared: 모두의 완수 통계 {cells, calib}, each: 하나씩 따로 맡기는 일인지, edits: 하나마다 고쳐 달라고 할 횟수, opt: {models, svcs, all, one, max, own, batch, cache}
   constructor({ models, plans, log = [], shared, tpl, steps, qty, minutes = 60, each = false, edits = 0, opt = {} }) {
-    Object.assign(this, { each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes });
+    Object.assign(this, { each, edits, plans, log, shared: shared || { cells: [], calib: [] }, tpl, steps, qty, minutes, fits_: new Map() });
     // 사람이 걸리는 시간은 글로 하는 단계들의 것이다. 매체 단계의 성공률은 시간이 아니라 모델의 품질 점수로 정한다.
     this.load = steps.reduce((a, s) => a + (isMedia(s.kind) ? 0 : load(s)), 0) || 1;
     this.opt = { models: null, svcs: [], all: false, one: false, own: [], batch: false, cache: true, max: 2, ...opt };
@@ -74,17 +76,28 @@ export class Quote {
   #calib() {
     const mine = this.log.filter(x => x.tpl === this.tpl && x.v === FORMULA && x.cost > 0 && x.est > 0).map(x => Math.log(Math.min(5, Math.max(.2, x.cost / x.est))));
     const c = this.shared.calib.find(x => x[0] === this.tpl), n = c ? Math.min(20, c[1]) * .5 : 0, N = mine.length + n;
-    return { k: (ANCHORS[this.tpl] || 1) * Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(SPREAD / Math.sqrt(N + 1)) };
+    const basis = MEASURED.cells[this.tpl] ? 'cell' : MEASURED.frame[MEASURED.of[this.tpl]] ? 'frame' : 'none', shrink = 1 / Math.sqrt(N + 1);
+    return { k: Math.exp((mine.reduce((a, b) => a + b, 0) + (c ? c[2] * n : 0)) / (N + 1)), w: Math.exp(SPREAD[basis] * shrink), basis, shrink };
+  }
+  // 실측으로 하는 보정: [비용 배수, 토큰 배수, 근거]. 근거는 known(이 작업을 이 모델로 잰 실측), cell(이 작업의 실측과 모델의 버릇), frame(비슷한 틀의 실측과 모델의 버릇), none 이다.
+  fit(m) {
+    let f = this.fits_.get(m.id); if (f) return f; const M = MEASURED, cell = M.cells[this.tpl], b = M.model[m.id] || [0, 0], line = M.frame[M.of[this.tpl]], x = span(this.minutes), k = cell?.m[m.id];
+    f = m.media ? [1, 1, 'none'] : k && k[2] === m.ver ? [k[0], k[1], 'known'] : cell ? [Math.exp(cell.a[0] + b[0]), Math.exp(cell.a[1] + b[1]), 'cell'] : line ? [Math.exp(line[0] + line[1] * x + b[0]), Math.exp(line[2] + line[3] * x + b[1]), 'frame'] : [1, 1, 'none'];
+    this.fits_.set(m.id, f); return f;
+  }
+  // 고른 조합의 예상 범위 폭. 단계마다의 근거 가운데 가장 약한 것을 따른다.
+  width(pick) { const order = ['known', 'cell', 'frame', 'none']; let worst = 0; this.steps.forEach((st, i) => { const m = this.byId[pick[i]]; if (m && !isMedia(st.kind)) worst = Math.max(worst, order.indexOf(this.fit(m)[2])); }); return Math.exp(SPREAD[order[worst]] * this.calib.shrink);
   }
   // 도구를 쓰며 같은 맥락을 이어 가는 코딩 단계에서 한 번에 이어지는 호출 수. 하나씩 따로 맡기는 일은 하나마다 새로 시작한다.
-  // 호출이 이어질수록 앞 내용은 캐시에서 읽히고(새로 읽는 몫은 대략 2/호출 수), 호출마다의 추론은 짧아진다. 실측 비용과 견주어 정했다(scripts/costcheck.mjs).
+  // 호출이 이어질수록 앞 내용은 캐시에서 읽히고(새로 읽는 몫은 대략 2/호출 수), 호출마다의 추론은 짧아진다. 실측 비용과 견주어 정했다(scripts/measure.mjs).
   loop(st, n) { return st.kind === 'code' && st.cache > 0 ? Math.max(1, this.each ? n / this.qty : n) : 1; }
   // 한 단계의 토큰과 비용을 항목별로 나눈다.
   parts(st, m, raw = false) {
     if (isMedia(st.kind)) { const n = calls(st, this.qty), units = n * (st.kind === 'music' ? 1 : st.out), cost = units * (m.u || 0) * (raw ? 1 : this.calib.k); return { calls: n, units, input: 0, cached: 0, output: 0, reasoning: 0, tokens: 0, inputCost: 0, cachedCost: 0, outputCost: cost, cost }; }
     const n = calls(st, this.qty), inp = at(st.in, this.qty), turns = this.loop(st, n), hit = this.opt.cache ? (turns > 1 ? Math.min(HIT, Math.max(st.cache, 1 - 2 / turns)) : st.cache) : 0, L = m.long && inp > m.long[0] ? m.long : [0, 1, 1];
-    const t = { calls: n, input: n * inp * (1 - hit), cached: n * inp * hit, output: n * st.out, reasoning: n * st.out * thinking(st.d) / Math.sqrt(turns) };
-    const f = (this.opt.batch && !st.live ? m.batch : 1) * (raw ? 1 : this.calib.k) / 1e6;
+    const [kc, kt] = raw ? [1, 1] : this.fit(m);
+    const t = { calls: n, input: n * inp * (1 - hit) * kt, cached: n * inp * hit * kt, output: n * st.out * kt, reasoning: n * st.out * thinking(st.d) / Math.sqrt(turns) * kt };
+    const f = (this.opt.batch && !st.live ? m.batch : 1) * (raw ? 1 : this.calib.k * kc / kt) / 1e6;
     const c = { inputCost: t.input * m.i * L[1] * f, cachedCost: t.cached * m.c * L[1] * f, outputCost: (t.output + t.reasoning) * m.o * L[2] * f };
     return { ...t, tokens: t.input + t.cached + t.output + t.reasoning, ...c, cost: c.inputCost + c.cachedCost + c.outputCost };
   }

@@ -1,5 +1,5 @@
 {
- "note": "공개된 실측 비용. cost 는 과제 하나에 실제로 든 API 비용(달러), tokens 는 과제 하나에 쓴 전체 토큰이다. 값은 각 출처의 표에서 옮겼다. id 가 있으면 지금 catalog 의 값을, 없으면 적힌 값(100만 토큰당 입력, 출력)과 같은 서비스의 캐시 비율을 쓴다.",
+ "note": "공개된 실측 비용. cost 는 과제 하나에 실제로 든 API 비용(달러), tokens 는 과제 하나에 쓴 전체 토큰이다. 값은 각 출처의 표에서 옮겼다. tpl 은 이 과제에 해당하는 작업이다. 줄마다 적힌 값(100만 토큰당 입력 i, 캐시 c, 출력 o)은 옮겨 적은 날(2027-01-01)의 가격이고, 셈은 이 값으로 한다. 그래야 나중에 가격이 바뀌어도 실측과 어림의 비율이 그대로다. c 가 없으면 같은 서비스의 캐시 비율을 쓴다. 이름 뒤에 날짜가 붙은 판이 여럿이면 날짜 없는 것, 없으면 가장 최근 것을 옮겼다.",
  "sets": [
   {
    "id": "swe",
@@ -83,121 +83,2516 @@
      "tokens": 2380000
     }
    ],
-   "left": "DeepSeek V4 Flash 0731 은 적힌 가격(0.44/1.32)으로는 토큰 107만 개에 0.01달러가 나올 수 없어 뺐다. 나머지 모델은 출처에 가격이 함께 적힌 것만 넣었다."
+   "left": "DeepSeek V4 Flash 0731 은 적힌 가격(0.44/1.32)으로는 토큰 107만 개에 0.01달러가 나올 수 없어 뺐다. 나머지 모델은 출처에 가격이 함께 적힌 것만 넣었다.",
+   "tpl": "bug"
   },
   {
    "id": "vibe",
-   "name": "Vibe Code Bench v1.1",
+   "name": "Vibe Code Bench v1.1.1",
    "by": "Vals AI",
-   "url": "https://www.vals.ai/benchmarks/vibe-code",
-   "date": "2026-12-31",
+   "url": "https://www.vals.ai/benchmarks/vibe-code-v1-1-1",
+   "date": "2027-01-01",
+   "tpl": "app",
    "ask": "build a complete web app from a spec",
    "what": "명세를 받아 웹앱 하나를 처음부터 만들기",
    "rows": [
     {
-     "id": "kimiflash",
-     "cost": 0.49,
-     "tokens": 19740000
-    },
-    {
-     "id": "astra",
-     "cost": 16.01,
-     "tokens": 21690000
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 5.53,
+     "tokens": 4230000,
+     "ver": "5.6"
     },
     {
      "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
      "cost": 22.13,
-     "tokens": 34710000
+     "tokens": 34710000,
+     "ver": "5.2"
     },
     {
      "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
      "cost": 4.17,
-     "tokens": 9830000
-    },
-    {
-     "id": "opus",
-     "cost": 5.53,
-     "tokens": 4230000
-    },
-    {
-     "id": "neon",
-     "cost": 6.76,
-     "tokens": 18460000
-    },
-    {
-     "id": "sol",
-     "cost": 3.23,
-     "tokens": 13910000
+     "tokens": 9830000,
+     "ver": "5.6"
     },
     {
      "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
      "cost": 6.07,
-     "tokens": 92490000
+     "tokens": 92490000,
+     "ver": "5.5"
     },
     {
-     "id": "minimax",
-     "cost": 3.22,
-     "tokens": 47870000
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 16.01,
+     "tokens": 21690000,
+     "ver": "6.3"
     },
     {
-     "id": "carbon",
-     "cost": 8.25,
-     "tokens": 16860000
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 3.23,
+     "tokens": 13910000,
+     "ver": "6.2"
     },
     {
      "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
      "cost": 6.0,
-     "tokens": 49210000
+     "tokens": 49210000,
+     "ver": "6.1"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 1.35,
+     "tokens": 63910000,
+     "ver": "6"
+    },
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 8.25,
+     "tokens": 16860000,
+     "ver": "4"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 6.76,
+     "tokens": 18460000,
+     "ver": "4"
     },
     {
      "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
      "cost": 2.1,
-     "tokens": 6760000
-    },
-    {
-     "id": "qwenmax",
-     "cost": 41.4,
-     "tokens": 31210000
+     "tokens": 6760000,
+     "ver": ""
     },
     {
      "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
      "cost": 0.41,
-     "tokens": 28730000
+     "tokens": 28730000,
+     "ver": "4.1"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 0.36,
+     "tokens": 36760000,
+     "ver": "4"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 7.49,
+     "tokens": 28140000,
+     "ver": "3.1"
+    },
+    {
+     "id": "kimiflash",
+     "name": "Kimi K3.2 Flash",
+     "svc": "kimi",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.49,
+     "tokens": 19740000,
+     "ver": "3.2"
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 41.4,
+     "tokens": 31210000,
+     "ver": "4"
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 7.3,
+     "tokens": 43840000,
+     "ver": "5.4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 4.7,
+     "tokens": 146420000,
+     "ver": "5.3"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 3.22,
+     "tokens": 47870000,
+     "ver": "4"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 1.15,
+     "tokens": 66860000,
+     "ver": "3.1"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 15.83,
+     "tokens": 15500000,
+     "ver": "4.7"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 11.72,
+     "tokens": 24440000,
+     "ver": "4"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 1.33,
+     "tokens": 29070000,
+     "ver": "5"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 1.8,
+     "tokens": 2930000,
+     "ver": "1.0"
+    },
+    {
+     "id": "spark",
+     "name": "Muse Spark 1.3",
+     "svc": "meta",
+     "i": 1.25,
+     "c": 0.15,
+     "o": 4.25,
+     "cost": 2.1,
+     "tokens": 8090000,
+     "ver": "1.3"
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.05,
+     "tokens": 7950000,
+     "ver": "1.1"
     }
    ]
   },
   {
    "id": "fin",
-   "name": "Finance Agent v2",
+   "name": "Finance Agent v2.1",
    "by": "Vals AI",
-   "url": "https://www.vals.ai/benchmarks/fabv2",
-   "date": "2026-10-29",
+   "url": "https://www.vals.ai/benchmarks/fabv2-1",
+   "date": "2026-12-31",
+   "tpl": "stock",
    "ask": "answer a financial analyst question from company SEC filings",
    "what": "기업 공시를 찾아 읽고 재무 분석 질문 하나에 답하기",
    "rows": [
     {
-     "id": "spark",
-     "cost": 0.74,
-     "tokens": 950660
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 2.87,
+     "tokens": 708920,
+     "ver": "5.6"
     },
     {
-     "id": "dsflash",
-     "cost": 0.21,
-     "tokens": 863300
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 4.83,
+     "tokens": 517890,
+     "ver": "5.2"
     },
     {
-     "id": "grok",
-     "cost": 2.72,
-     "tokens": 1890000
-    },
-    {
-     "id": "luna",
-     "cost": 0.12,
-     "tokens": 1020000
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.39,
+     "tokens": 723300,
+     "ver": "5.6"
     },
     {
      "id": "haiku",
-     "cost": 1.64
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 1.64,
+     "tokens": 2830000,
+     "ver": "5.5"
+    },
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 10.19,
+     "tokens": 1350000,
+     "ver": "6.3"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 2.06,
+     "tokens": 822710,
+     "ver": "6.2"
+    },
+    {
+     "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
+     "cost": 1.92,
+     "tokens": 1770000,
+     "ver": "6.1"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.12,
+     "tokens": 978490,
+     "ver": "6"
+    },
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 7.29,
+     "tokens": 2320000,
+     "ver": "4"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 5.85,
+     "tokens": 2250000,
+     "ver": "4"
+    },
+    {
+     "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
+     "cost": 1.71,
+     "tokens": 1430000,
+     "ver": ""
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.37,
+     "tokens": 1510000,
+     "ver": "4.1"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 0.82,
+     "tokens": 906750,
+     "ver": "4"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 2.29,
+     "tokens": 1070000,
+     "ver": "3.1"
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 1.74,
+     "tokens": 2060000,
+     "ver": "4"
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 0.63,
+     "tokens": 523490,
+     "ver": "5.4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 0.07,
+     "tokens": 554390,
+     "ver": "5.3"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 1.01,
+     "tokens": 1250000,
+     "ver": "4"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.16,
+     "tokens": 1170000,
+     "ver": "3.1"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 2.24,
+     "tokens": 1700000,
+     "ver": "4.7"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 0.35,
+     "tokens": 615370,
+     "ver": "4"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 0.31,
+     "tokens": 2210000,
+     "ver": "5"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 2.62,
+     "tokens": 921340,
+     "ver": "1.0"
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.04,
+     "tokens": 829390,
+     "ver": "1.1"
+    }
+   ]
+  },
+  {
+   "id": "legal",
+   "name": "Legal Research",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/legal_research",
+   "date": "2027-01-01",
+   "tpl": "legalres",
+   "ask": "research a US legal question using case law and statutes",
+   "what": "판례와 법령을 찾아 법률 질문 하나에 근거를 들어 답하기",
+   "rows": [
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 8.72,
+     "tokens": 5260000,
+     "ver": "4"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 7.04,
+     "tokens": 5090000,
+     "ver": "4"
+    },
+    {
+     "id": "kimiflash",
+     "name": "Kimi K3.2 Flash",
+     "svc": "kimi",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.73,
+     "tokens": 8260000,
+     "ver": "3.2"
+    },
+    {
+     "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
+     "cost": 1.29,
+     "tokens": 1800000,
+     "ver": ""
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 1.34,
+     "tokens": 3030000,
+     "ver": "4"
+    },
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 4.06,
+     "tokens": 1330000,
+     "ver": "5.6"
+    },
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 21.64,
+     "tokens": 6420000,
+     "ver": "6.3"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 3.89,
+     "tokens": 3550000,
+     "ver": "1.0"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 2.53,
+     "tokens": 2330000,
+     "ver": "4.7"
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 1.99,
+     "tokens": 3280000,
+     "ver": "5.4"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 0.43,
+     "tokens": 7830000,
+     "ver": "5"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.44,
+     "tokens": 1370000,
+     "ver": "5.6"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 3.85,
+     "tokens": 718610,
+     "ver": "5.2"
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.04,
+     "tokens": 2220000,
+     "ver": "1.1"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 1.64,
+     "tokens": 9240000,
+     "ver": "5.5"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 2.07,
+     "tokens": 7350000,
+     "ver": "4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 0.23,
+     "tokens": 3150000,
+     "ver": "5.3"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 1.08,
+     "tokens": 2230000,
+     "ver": "4"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.37,
+     "tokens": 7570000,
+     "ver": "4.1"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 3.71,
+     "tokens": 2350000,
+     "ver": "6.2"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 7.07,
+     "tokens": 6610000,
+     "ver": "3.1"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 1.06,
+     "tokens": 3930000,
+     "ver": "4"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.45,
+     "tokens": 6540000,
+     "ver": "3.1"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.29,
+     "tokens": 5720000,
+     "ver": "6"
+    },
+    {
+     "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
+     "cost": 3.18,
+     "tokens": 7170000,
+     "ver": "6.1"
+    }
+   ]
+  },
+  {
+   "id": "tax",
+   "name": "Tax Agent Bench",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/tax_agent_bench",
+   "date": "2027-01-01",
+   "tpl": "taxres",
+   "ask": "research a US corporate tax question and give a cited answer",
+   "what": "세법과 예규를 찾아 법인세 질문 하나에 근거를 들어 답하기",
+   "rows": [
+    {
+     "id": "kimiflash",
+     "name": "Kimi K3.2 Flash",
+     "svc": "kimi",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.56,
+     "tokens": 4800000,
+     "ver": "3.2"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 4.95,
+     "tokens": 2470000,
+     "ver": "4"
+    },
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 6.34,
+     "tokens": 2820000,
+     "ver": "4"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 1.23,
+     "tokens": 2830000,
+     "ver": "4"
+    },
+    {
+     "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
+     "cost": 0.87,
+     "tokens": 930230,
+     "ver": ""
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 2.97,
+     "tokens": 5230000,
+     "ver": "5.4"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.13,
+     "tokens": 673900,
+     "ver": "4.1"
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 1.03,
+     "tokens": 2060000,
+     "ver": "4"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 0.23,
+     "tokens": 2680000,
+     "ver": "5"
+    },
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 3.1,
+     "tokens": 955390,
+     "ver": "5.6"
+    },
+    {
+     "id": "spark",
+     "name": "Muse Spark 1.3",
+     "svc": "meta",
+     "i": 1.25,
+     "c": 0.15,
+     "o": 4.25,
+     "cost": 0.32,
+     "tokens": 519240,
+     "ver": "1.3"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 1.88,
+     "tokens": 1210000,
+     "ver": "1.0"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 1.8,
+     "tokens": 1510000,
+     "ver": "4.7"
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.03,
+     "tokens": 789220,
+     "ver": "1.1"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.32,
+     "tokens": 3220000,
+     "ver": "3.1"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 3.31,
+     "tokens": 477550,
+     "ver": "5.2"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 1.16,
+     "tokens": 4790000,
+     "ver": "5.5"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 0.14,
+     "tokens": 1150000,
+     "ver": "5.3"
+    },
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 13.15,
+     "tokens": 2740000,
+     "ver": "6.3"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.4,
+     "tokens": 1080000,
+     "ver": "5.6"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 0.5,
+     "tokens": 1310000,
+     "ver": "4"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 0.73,
+     "tokens": 1000000,
+     "ver": "4"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 3.64,
+     "tokens": 2350000,
+     "ver": "3.1"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 2.4,
+     "tokens": 1230000,
+     "ver": "6.2"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.19,
+     "tokens": 2580000,
+     "ver": "6"
+    },
+    {
+     "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
+     "cost": 2.16,
+     "tokens": 3420000,
+     "ver": "6.1"
+    }
+   ]
+  },
+  {
+   "id": "port",
+   "name": "Code Migration v1.1",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/code-migration-v1-1",
+   "date": "2027-01-01",
+   "tpl": "port",
+   "ask": "reimplement a program in another programming language",
+   "what": "프로그램 하나를 다른 언어로 다시 만들기",
+   "rows": [
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 71.86,
+     "tokens": 86140000,
+     "ver": "6.3"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 69.19,
+     "tokens": 188470000,
+     "ver": "5.2"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 47.93,
+     "tokens": 219170000,
+     "ver": "1.0"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 2.29,
+     "tokens": 98260000,
+     "ver": "5"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 1.09,
+     "tokens": 121320000,
+     "ver": "4.1"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 4.71,
+     "tokens": 72540000,
+     "ver": "4"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 38.05,
+     "tokens": 46460000,
+     "ver": "4.7"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 6.2,
+     "tokens": 95890000,
+     "ver": "5.5"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 12.16,
+     "tokens": 263330000,
+     "ver": "4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 8.96,
+     "tokens": 324230000,
+     "ver": "5.3"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.83,
+     "tokens": 46810000,
+     "ver": "6"
+    }
+   ]
+  },
+  {
+   "id": "vcb",
+   "name": "Vibe Code Bench 1-100 v1.1",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/vcb-1-100-v1-1",
+   "date": "2027-01-01",
+   "tpl": "feature",
+   "ask": "add a feature to an existing web app",
+   "what": "돌아가는 웹앱에 기능 요청을 하나씩 더하기(과제 하나가 요청 열 개까지여서 실측을 10으로 나눴다)",
+   "rows": [
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 5.792,
+     "tokens": 4675000,
+     "ver": "4"
+    },
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 10.843,
+     "tokens": 5323000,
+     "ver": "6.3"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 4.606,
+     "tokens": 5627000,
+     "ver": "5.6"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 4.411,
+     "tokens": 4863000,
+     "ver": "4"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.274,
+     "tokens": 2263000,
+     "ver": "6.2"
+    },
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 9.782,
+     "tokens": 4194000,
+     "ver": "5.6"
+    },
+    {
+     "id": "kimiflash",
+     "name": "Kimi K3.2 Flash",
+     "svc": "kimi",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.233,
+     "tokens": 3268000,
+     "ver": "3.2"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 0.504,
+     "tokens": 9450000,
+     "ver": "5"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 1.193,
+     "tokens": 7443000,
+     "ver": "4"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 4.171,
+     "tokens": 4771000,
+     "ver": "4.7"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.268,
+     "tokens": 6482000,
+     "ver": "4.1"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.372,
+     "tokens": 10016000,
+     "ver": "3.1"
+    }
+   ]
+  },
+  {
+   "id": "emb",
+   "name": "Excel Modeling Bench v1.1",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/emb-v1-1",
+   "date": "2026-12-31",
+   "tpl": "finmodel",
+   "ask": "build an Excel financial model from a business scenario",
+   "what": "사업 자료를 받아 엑셀 재무 모델 하나 만들기",
+   "rows": [
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 5.03,
+     "tokens": 2200000,
+     "ver": "6.3"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 6.67,
+     "tokens": 4120000,
+     "ver": "5.2"
+    },
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 2.13,
+     "tokens": 1170000,
+     "ver": "5.6"
+    },
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 5.76,
+     "tokens": 7380000,
+     "ver": "4"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 3.82,
+     "tokens": 6120000,
+     "ver": "4"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.4,
+     "tokens": 2210000,
+     "ver": "5.6"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 0.84,
+     "tokens": 1560000,
+     "ver": "6.2"
+    },
+    {
+     "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
+     "cost": 0.95,
+     "tokens": 2280000,
+     "ver": ""
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.06,
+     "tokens": 7400000,
+     "ver": "1.1"
+    },
+    {
+     "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
+     "cost": 0.56,
+     "tokens": 2400000,
+     "ver": "6.1"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 0.96,
+     "tokens": 10180000,
+     "ver": "4"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 5.6,
+     "tokens": 10600000,
+     "ver": "1.0"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 6.48,
+     "tokens": 5370000,
+     "ver": "4.7"
+    },
+    {
+     "id": "kimiflash",
+     "name": "Kimi K3.2 Flash",
+     "svc": "kimi",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.28,
+     "tokens": 6710000,
+     "ver": "3.2"
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 1.0,
+     "tokens": 5340000,
+     "ver": "4"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 1.59,
+     "tokens": 3390000,
+     "ver": "3.1"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.14,
+     "tokens": 3660000,
+     "ver": "6"
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 4.02,
+     "tokens": 10910000,
+     "ver": "5.4"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.23,
+     "tokens": 8890000,
+     "ver": "4.1"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 0.83,
+     "tokens": 4280000,
+     "ver": "4"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 0.27,
+     "tokens": 7430000,
+     "ver": "5"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.27,
+     "tokens": 11190000,
+     "ver": "3.1"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 1.43,
+     "tokens": 39620000,
+     "ver": "5.3"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 1.36,
+     "tokens": 14780000,
+     "ver": "5.5"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 1.08,
+     "tokens": 8630000,
+     "ver": "4"
+    }
+   ]
+  },
+  {
+   "id": "cyber",
+   "name": "Cyber (PoC and Patch)",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/cyber",
+   "date": "2027-01-01",
+   "tpl": "vulnfix",
+   "ask": "find and patch a security vulnerability in an open-source project",
+   "what": "오픈소스의 취약점 하나를 재현하거나 고치기",
+   "rows": [
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 1.25,
+     "tokens": 19500000,
+     "ver": "5.5"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.13,
+     "tokens": 6390000,
+     "ver": "6"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.11,
+     "tokens": 6720000,
+     "ver": "4.1"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 0.59,
+     "tokens": 8380000,
+     "ver": "4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 0.28,
+     "tokens": 8380000,
+     "ver": "5.3"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 0.53,
+     "tokens": 6720000,
+     "ver": "4"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 8.54,
+     "tokens": 9350000,
+     "ver": "4.7"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 3.66,
+     "tokens": 12520000,
+     "ver": "1.0"
+    },
+    {
+     "id": "spark",
+     "name": "Muse Spark 1.3",
+     "svc": "meta",
+     "i": 1.25,
+     "c": 0.15,
+     "o": 4.25,
+     "cost": 4.26,
+     "tokens": 24580000,
+     "ver": "1.3"
+    }
+   ]
+  },
+  {
+   "id": "hlab",
+   "name": "Harvey LAB",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/hlab",
+   "date": "2026-12-31",
+   "tpl": "contractdraft",
+   "ask": "draft legal work product with documents and spreadsheets",
+   "what": "문서와 표를 다루며 법률 업무 결과물 하나 만들기",
+   "loose": "과제가 여러 종류의 법률 업무를 섞은 것이라 작업 하나로 짚기 어렵다.",
+   "rows": [
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 6.5,
+     "tokens": 5860000,
+     "ver": "5.6"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 19.37,
+     "tokens": 15580000,
+     "ver": "5.2"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 3.43,
+     "tokens": 6390000,
+     "ver": "5.6"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 4.26,
+     "tokens": 41450000,
+     "ver": "5.5"
+    },
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 14.49,
+     "tokens": 13220000,
+     "ver": "6.3"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 2.25,
+     "tokens": 5690000,
+     "ver": "6.2"
+    },
+    {
+     "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
+     "cost": 1.48,
+     "tokens": 6140000,
+     "ver": "6.1"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.3,
+     "tokens": 11120000,
+     "ver": "6"
+    },
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 6.52,
+     "tokens": 7480000,
+     "ver": "4"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 5.97,
+     "tokens": 10200000,
+     "ver": "4"
+    },
+    {
+     "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
+     "cost": 2.18,
+     "tokens": 8660000,
+     "ver": ""
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.58,
+     "tokens": 39220000,
+     "ver": "4.1"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 0.8,
+     "tokens": 6300000,
+     "ver": "4"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 9.0,
+     "tokens": 32060000,
+     "ver": "3.1"
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 12.87,
+     "tokens": 25120000,
+     "ver": "4"
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 8.3,
+     "tokens": 27440000,
+     "ver": "5.4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 0.32,
+     "tokens": 8470000,
+     "ver": "5.3"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 2.52,
+     "tokens": 32480000,
+     "ver": "4"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.47,
+     "tokens": 22920000,
+     "ver": "3.1"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 10.75,
+     "tokens": 9240000,
+     "ver": "4.7"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 0.73,
+     "tokens": 3980000,
+     "ver": "4"
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 1.22,
+     "tokens": 37810000,
+     "ver": "5"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 7.08,
+     "tokens": 11890000,
+     "ver": "1.0"
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.08,
+     "tokens": 10460000,
+     "ver": "1.1"
+    }
+   ]
+  },
+  {
+   "id": "term",
+   "name": "Terminal-Bench 4.1",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/terminal-bench-4-1",
+   "date": "2027-01-01",
+   "tpl": "deploy",
+   "ask": "finish a long multi-step job in a terminal",
+   "what": "터미널에서 전문가가 네 시간쯤 걸리는 일 하나 하기",
+   "loose": "서비스 만들기부터 모델 학습까지 섞여 있어 작업 하나로 짚기 어렵다.",
+   "rows": [
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 5.53,
+     "tokens": 4590000,
+     "ver": "6.3"
+    },
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 2.56,
+     "tokens": 2420000,
+     "ver": "5.6"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 14.56,
+     "tokens": 20620000,
+     "ver": "5.2"
+    },
+    {
+     "id": "carbon",
+     "name": "Gemini 4 Carbon",
+     "svc": "gemini",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 7.45,
+     "tokens": 12460000,
+     "ver": "4"
+    },
+    {
+     "id": "kimi",
+     "name": "Kimi K3.1 Pro",
+     "svc": "kimi",
+     "i": 2,
+     "c": 0.2,
+     "o": 10,
+     "cost": 4.57,
+     "tokens": 16570000,
+     "ver": "3.1"
+    },
+    {
+     "id": "neon",
+     "name": "Gemini 4 Neon",
+     "svc": "gemini",
+     "i": 3,
+     "c": 0.15,
+     "o": 15,
+     "cost": 6.42,
+     "tokens": 16340000,
+     "ver": "4"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.85,
+     "tokens": 3660000,
+     "ver": "5.6"
+    },
+    {
+     "id": "sol",
+     "name": "GPT-6.2 Sol",
+     "svc": "chatgpt",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 1.13,
+     "tokens": 3240000,
+     "ver": "6.2"
+    },
+    {
+     "id": "kimiflash",
+     "name": "Kimi K3.2 Flash",
+     "svc": "kimi",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.71,
+     "tokens": 49440000,
+     "ver": "3.2"
+    },
+    {
+     "id": "terra",
+     "name": "GPT-6.1 Terra",
+     "svc": "chatgpt",
+     "i": 1,
+     "c": 0.05,
+     "o": 5,
+     "cost": 2.16,
+     "tokens": 16820000,
+     "ver": "6.1"
+    },
+    {
+     "id": "wonder",
+     "name": "Muse Wonder 1.0",
+     "svc": "meta",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 14.66,
+     "tokens": 34660000,
+     "ver": "1.0"
+    },
+    {
+     "id": "qwenmax",
+     "name": "Qwen4 Max",
+     "svc": "qwen",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 4.5,
+     "cost": 3.9,
+     "tokens": 34660000,
+     "ver": "4"
+    },
+    {
+     "id": "helium",
+     "name": "Gemini Helium",
+     "svc": "gemini",
+     "i": 1.5,
+     "c": 0.075,
+     "o": 7.5,
+     "cost": 1.27,
+     "tokens": 4230000,
+     "ver": ""
+    },
+    {
+     "id": "mistralflash",
+     "name": "Mistral 5 Flash",
+     "svc": "mistral",
+     "i": 0.21,
+     "c": 0.025,
+     "o": 0.6,
+     "cost": 1.11,
+     "tokens": 38250000,
+     "ver": "5"
+    },
+    {
+     "id": "ember",
+     "name": "Muse Ember 1.1",
+     "svc": "meta",
+     "i": 0.07,
+     "c": 0.002,
+     "o": 0.35,
+     "cost": 0.12,
+     "tokens": 22350000,
+     "ver": "1.1"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.68,
+     "tokens": 43260000,
+     "ver": "4.1"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 3.65,
+     "tokens": 52950000,
+     "ver": "4"
+    },
+    {
+     "id": "glm",
+     "name": "GLM-5.4",
+     "svc": "glm",
+     "i": 1.4,
+     "c": 0.26,
+     "o": 4.4,
+     "cost": 4.86,
+     "tokens": 16570000,
+     "ver": "5.4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 1.22,
+     "tokens": 35660000,
+     "ver": "5.3"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 3.12,
+     "tokens": 45500000,
+     "ver": "5.5"
+    },
+    {
+     "id": "mistral",
+     "name": "Mistral Large 4",
+     "svc": "mistral",
+     "i": 0.7,
+     "c": 0.07,
+     "o": 2.1,
+     "cost": 2.73,
+     "tokens": 25040000,
+     "ver": "4"
+    },
+    {
+     "id": "minimaxflash",
+     "name": "MiniMax M3.1 Flash",
+     "svc": "minimax",
+     "i": 0.15,
+     "c": 0.015,
+     "o": 0.6,
+     "cost": 0.73,
+     "tokens": 38090000,
+     "ver": "3.1"
+    }
+   ]
+  },
+  {
+   "id": "prog",
+   "name": "ProgramBench",
+   "by": "Vals AI",
+   "url": "https://www.vals.ai/benchmarks/programbench",
+   "date": "2026-12-31",
+   "tpl": "api",
+   "ask": "rebuild a command-line program from its behavior",
+   "what": "실행 파일과 명세만 보고 프로그램을 처음부터 다시 만들기",
+   "loose": "여기 작업들보다 훨씬 어려운 과제라 작업 하나로 짚기 어렵다.",
+   "rows": [
+    {
+     "id": "opus",
+     "name": "Claude Opus 5.6",
+     "svc": "claude",
+     "i": 4,
+     "c": 0.2,
+     "o": 20,
+     "cost": 31.83,
+     "tokens": 80410000,
+     "ver": "5.6"
+    },
+    {
+     "id": "fable",
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "cost": 46.82,
+     "tokens": 86780000,
+     "ver": "5.2"
+    },
+    {
+     "id": "sonnet",
+     "name": "Claude Sonnet 5.6",
+     "svc": "claude",
+     "i": 2,
+     "c": 0.1,
+     "o": 10,
+     "cost": 22.27,
+     "tokens": 142960000,
+     "ver": "5.6"
+    },
+    {
+     "id": "haiku",
+     "name": "Claude Haiku 5.5",
+     "svc": "claude",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 6.83,
+     "ver": "5.5"
+    },
+    {
+     "id": "astra",
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "cost": 32.78,
+     "tokens": 36030000,
+     "ver": "6.3"
+    },
+    {
+     "id": "luna",
+     "name": "GPT-6 Luna",
+     "svc": "chatgpt",
+     "i": 0.1,
+     "c": 0.01,
+     "o": 0.5,
+     "cost": 0.18,
+     "tokens": 7000000,
+     "ver": "6"
+    },
+    {
+     "id": "dsflash",
+     "name": "DeepSeek V4.1 Flash",
+     "svc": "deepseek",
+     "i": 0.3,
+     "c": 0.006,
+     "o": 1.2,
+     "cost": 0.9,
+     "tokens": 72210000,
+     "ver": "4.1"
+    },
+    {
+     "id": "dspro",
+     "name": "DeepSeek V4 Pro",
+     "svc": "deepseek",
+     "i": 1.32,
+     "c": 0.044,
+     "o": 3.96,
+     "cost": 3.41,
+     "tokens": 56650000,
+     "ver": "4"
+    },
+    {
+     "id": "glmflash",
+     "name": "GLM-5.3 Flash",
+     "svc": "glm",
+     "i": 0.15,
+     "c": 0.03,
+     "o": 0.5,
+     "cost": 1.6,
+     "tokens": 44940000,
+     "ver": "5.3"
+    },
+    {
+     "id": "minimax",
+     "name": "MiniMax M4",
+     "svc": "minimax",
+     "i": 0.8,
+     "c": 0.05,
+     "o": 3.1,
+     "cost": 4.03,
+     "tokens": 47520000,
+     "ver": "4"
+    },
+    {
+     "id": "grok",
+     "name": "Grok 4.7",
+     "svc": "grok",
+     "i": 2,
+     "c": 0.5,
+     "o": 6,
+     "cost": 46.49,
+     "tokens": 20290000,
+     "ver": "4.7"
+    },
+    {
+     "id": "spark",
+     "name": "Muse Spark 1.3",
+     "svc": "meta",
+     "i": 1.25,
+     "c": 0.15,
+     "o": 4.25,
+     "cost": 11.56,
+     "tokens": 44980000,
+     "ver": "1.3"
     }
    ]
   },
@@ -213,13 +2608,26 @@
    "rows": [
     {
      "id": "fable",
-     "cost": 15.47
+     "cost": 15.47,
+     "name": "Claude Fable 5.2",
+     "svc": "claude",
+     "i": 8,
+     "c": 0.2,
+     "o": 40,
+     "ver": "5.2"
     },
     {
      "id": "astra",
-     "cost": 6.2
+     "cost": 6.2,
+     "name": "GPT-6.3 Astra",
+     "svc": "chatgpt",
+     "i": 8,
+     "c": 0.4,
+     "o": 40,
+     "ver": "6.3"
     }
-   ]
+   ],
+   "tpl": "feature"
   }
  ]
 }

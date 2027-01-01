@@ -10,7 +10,7 @@ test('비용을 손으로 셈한 값과 맞춘다', () => {
   const c = new Quote({ models: [m], plans: [], tpl: 'app', steps: [], qty: 5 }), p = c.parts(taskById.app.steps[1], m, true); assert.ok(Math.abs(p.inputCost - 150 * 6e4 * .03 * 4 / 1e6) < 1e-9); assert.ok(Math.abs(p.cachedCost - 150 * 6e4 * .97 * .2 / 1e6) < 1e-9);
   // 이어지는 코딩 단계: 호출 150번이면 캐시로 읽는 몫이 한도 97%까지 오르고 추론은 1/sqrt(150)로 준다. 호출 10번이면 적어 둔 85% 그대로다. 대화나 따로 읽는 단계는 그대로 둔다.
   assert.ok(Math.abs(p.reasoning - 150 * taskById.app.steps[1].out * 3 / Math.sqrt(150)) < 1e-6);
-  const b = new Quote({ models: [m], plans: [], tpl: 'bug', steps: [], qty: 1 }), f = b.parts(taskById.bug.steps[0], m); assert.ok(Math.abs(f.cached / (f.cached + f.input) - .85) < 1e-9); assert.ok(Math.abs(f.reasoning - 10 * 800 * 3 / Math.sqrt(10)) < 1e-6);
+  const b = new Quote({ models: [m], plans: [], tpl: 'bug', steps: [], qty: 1 }), f = b.parts(taskById.bug.steps[0], m, true); assert.ok(Math.abs(f.cached / (f.cached + f.input) - .85) < 1e-9); assert.ok(Math.abs(f.reasoning - 10 * 800 * 3 / Math.sqrt(10)) < 1e-6);
   const e = b.parts(taskById.explain.steps[0], m); assert.ok(Math.abs(e.cached / (e.cached + e.input) - taskById.explain.steps[0].cache) < 1e-9); assert.equal(b.loop(taskById.research.steps[0], 30), 1);
 });
 test('모든 작업에 추천, 품질 우선, 가성비가 있고 추천이 맨 앞에 온다', () => { for (const t of CORE) { const l = q(t.id).list(), f = b => l.find(x => x.badges.includes(b)); for (const b of BADGES) assert.ok(f(b), t.id + b); assert.ok(sortItems(l, 'rec')[0].badges.includes('rec')); } });
@@ -159,26 +159,31 @@ test('대상과 할 일을 나누고, 뜻이 여럿인 말은 둘레를 보고 �
   for (const x of ['사과문 써줘', '친구에게 보낼 사과 편지', '늦어서 사과하는 메일']) assert.equal(id(x), 'apology', x);
   assert.notEqual(id('사과 농장 홍보글'), 'apology'); assert.equal(id('신혼여행 어디로 갈까'), 'tripabroad'); assert.ok(['survey', 'papersum'].includes(id('논문 40편 요약해서 서베이 초안?'))); });
 
-test('어림한 비용이 공개된 실측 비용과 크게 어긋나지 않는다', async () => {
-  const { check } = await import('../scripts/costcheck.mjs'), { readFileSync } = await import('node:fs'), sets = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))).sets, want = { swe: 'bug', vibe: 'app', fin: 'stock', aa: 'feature' }, off = [];
-  for (const set of sets) {
-    const c = check(set); assert.equal(c.task.id, want[set.id], set.name); if (set.loose) continue;
-    // 맞추는 데 쓴 세 묶음: 어림과 실측의 중앙값이 3배 안, 쓰는 토큰은 1.6배 안이어야 한다.
-    assert.ok(c.median > 1 / 3 && c.median < 3, `${set.id} ${c.median}`); assert.ok(c.tokens > 1 / 1.6 && c.tokens < 1.6, `${set.id} 토큰 ${c.tokens}`); off.push(...c.rows.map(r => Math.max(r.k, 1 / r.k)));
-  }
-  assert.ok(off.filter(x => x <= 3).length / off.length >= .7, '3배 안');
+test('실측 보정값은 실측 자료에서 다시 셈한 것과 같고, 가격이 바뀌어도 달라지지 않는다', async () => {
+  const { fileText } = await import('../scripts/measure.mjs'), { readFileSync } = await import('node:fs'), data = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url)));
+  // 실측을 옮겨 적은 날의 가격이 줄마다 적혀 있어, 지금 catalog 의 가격과 상관없이 같은 값이 나온다.
+  assert.equal(fileText(data), readFileSync(new URL('../web/measured.js', import.meta.url), 'utf8'), 'node scripts/measure.mjs 를 다시 돌려야 한다');
+  for (const set of data.sets) { assert.ok(taskById[set.tpl], set.tpl); for (const r of set.rows) assert.ok(r.i > 0 && r.o > 0 && r.cost > 0 && (!r.id || (r.c > 0 && 'ver' in r)), `${set.id} ${r.name}`); }
 });
-
-test('예전 식으로 저장한 기록은 비용 보정에 쓰지 않는다', () => {
-  const old = { ...rec('done', -1, ['opus', 'opus', 'opus', 'opus']), v: 1 }, now = rec('done', -1, ['opus', 'opus', 'opus', 'opus']), k = log => new Quote({ models: cat.models, plans, log, tpl: 'survey', steps: taskById.survey.steps, qty: 100 }).calib.k;
-  assert.equal(k([old, old, old]), 1); assert.ok(k([now, now, now]) > 1); assert.equal(clean({ ...now, v: undefined }, new Set(TASKS.map(t => t.id))).v, 1);
+test('실측이 있는 작업과 모델은 실측 비용을 그대로 낸다', async () => {
+  const { modelOf } = await import('../scripts/measure.mjs'), { MEASURED } = await import('../web/measured.js'), { readFileSync } = await import('node:fs'), sets = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))).sets.filter(s => !s.loose); let n = 0;
+  for (const set of sets) { const t = taskById[set.tpl]; for (const r of set.rows.filter(r => r.id)) {
+    const m = modelOf(r), Q = new Quote({ models: [m], plans: [], tpl: t.id, steps: t.steps, qty: t.qty, minutes: minutesOf(t, t.qty), each: t.each }), e = t.steps.reduce((a, st) => { const p = Q.parts(st, m); return [a[0] + p.cost, a[1] + p.tokens]; }, [0, 0]);
+    assert.equal(Q.fit(m)[2], 'known'); assert.ok(Math.abs(e[0] / r.cost - 1) < .01, `${set.id} ${r.id} ${e[0]} ${r.cost}`); if (r.tokens) assert.ok(Math.abs(e[1] / r.tokens - 1) < .01, `${set.id} ${r.id} 토큰`); n++;
+    // 판이 바뀐 모델은 잰 값이 아니므로 작업과 모델의 값으로 어림한다.
+    const next = { ...m, ver: m.ver + '.1' }; assert.equal(new Quote({ models: [next], plans: [], tpl: t.id, steps: t.steps, qty: t.qty, each: t.each }).fit(next)[2], 'cell');
+  } }
+  assert.ok(n > 150, String(n)); assert.ok(Object.keys(MEASURED.cells).length >= 9);
 });
-
-test('실측이 있는 작업은 실측의 중앙값에 맞추고, 그 값은 실측 자료에서 다시 셈한 것과 같다', async () => {
-  const { check, modelOf } = await import('../scripts/costcheck.mjs'), { ANCHORS } = await import('../web/engine.js'), { readFileSync } = await import('node:fs'), sets = JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))).sets.filter(s => !s.loose);
-  assert.deepEqual(Object.keys(ANCHORS).sort(), sets.map(s => check(s).task.id).sort());
-  for (const set of sets) { const c = check(set); assert.ok(Math.abs(ANCHORS[c.task.id] * c.median - 1) < .02, `${c.task.id} ${1 / c.median}`);
-    // 화면에 나오는 값(보정을 넣은 값)은 실측의 중앙값과 맞는다.
-    const ks = set.rows.map(r => { const m = modelOf(r), q = new Quote({ models: [m], plans: [], tpl: c.task.id, steps: c.task.steps, qty: c.task.qty, each: c.task.each }); return c.task.steps.reduce((a, st) => a + q.parts(st, m).cost, 0) / r.cost; }).sort((a, b) => a - b), mid = ks.length % 2 ? ks[(ks.length - 1) / 2] : Math.sqrt(ks[ks.length / 2 - 1] * ks[ks.length / 2]); assert.ok(Math.abs(mid - 1) < .03, `${set.id} ${mid}`); }
+test('실측이 없는 작업은 도구를 쓰며 이어 가는 틀일 때만 보정하고, 잰 시간 범위 밖으로 늘리지 않는다', async () => {
+  const { build } = await import('../scripts/measure.mjs'), { MEASURED } = await import('../web/measured.js'), { readFileSync } = await import('node:fs'), B = build(JSON.parse(readFileSync(new URL('./costs.json', import.meta.url))));
+  const m = cat.models.find(x => x.id === 'sonnet'), of = (id, minutes) => new Quote({ models: cat.models, plans, tpl: id, steps: taskById[id].steps, qty: 1, minutes }).fit(m);
+  assert.equal(of('mail', 10)[2], 'none'); assert.deepEqual(of('mail', 10).slice(0, 2), [1, 1]); assert.equal(of('speech', 120)[2], 'none'); assert.equal(of('api', 480)[2], 'frame'); assert.equal(of('script', 60)[2], 'frame'); assert.equal(of('port', 960)[2], 'cell');
+  assert.ok(of('api', 480)[0] > of('api', 240)[0]); assert.equal(of('api', 5000)[0], of('api', 960)[0]); assert.equal(of('api', 5)[0], of('api', 60)[0]);
+  assert.equal(new Quote({ models: cat.models, plans, tpl: 'image', steps: taskById.image.steps, qty: 1 }).fit(cat.models.find(x => x.media))[2], 'none');
+  // 다시 맞혀 본 오차: 실측이 있는 작업의 다른 모델은 열에 여덟이 2.5배 안, 실측이 없는 작업은 3배 안이고 보정하지 않을 때보다 낫다.
+  const q80 = l => { const a = l.map(Math.abs).sort((x, y) => x - y); return Math.exp(a[Math.floor(.8 * a.length)]); };
+  assert.ok(q80(B.one) < 2.5, String(q80(B.one))); assert.ok(q80(B.gone.map(g => g.e)) < 3, String(q80(B.gone.map(g => g.e)))); assert.ok(q80(B.gone.map(g => g.e)) < q80(B.plain.map(g => g.e)) / 2);
+  assert.equal(MEASURED.spread.cell, +Math.log(q80(B.one)).toFixed(3));
   assert.equal(new Quote({ models: cat.models, plans, tpl: 'survey', steps: taskById.survey.steps, qty: 1 }).calib.k, 1);
 });

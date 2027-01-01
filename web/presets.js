@@ -184,6 +184,7 @@ geo|D|240|||지도와 위치 데이터 분석|Map and location analysis|상권 �
 malware|R|480|||악성코드 분석|Malware analysis|악성코드;바이러스 분석;의심 파일 분석;리버싱;reverse engineering;analyze a suspicious file
 threat|A|480|||위협 모델링|Threat modeling|위협 분석;보안 설계 검토;공격 시나리오 분석;threat model;security design review
 vulnreport|W|120|||취약점 보고서 쓰기|Vulnerability report|버그바운티 보고서;취약점 제보;CVE 신고;bug bounty report;security disclosure
+vulnfix|C|240|||취약점 찾아 고치기|Find and fix a vulnerability|보안 취약점 수정;취약점 패치;퍼징으로 버그 찾기;크래시 재현;patch a vulnerability;security bug fix;fuzzing crash;proof of concept
 incident|A|480|||침해 사고 대응|Incident response|해킹 사고;랜섬웨어 대응;사고 원인 조사;breach investigation;ransomware;forensics
 secpolicy|W|360|||보안 정책과 인증 준비|Security policy and compliance|ISMS;정보보호 규정;개인정보 처리방침;보안 가이드;ISO 27001;privacy policy;compliance checklist
 detectrule|C1|180|||탐지 규칙 만들기|Detection rules|SIEM 룰;스노트 룰;시그마 룰;yara;snort rule;sigma rule;detection engineering
@@ -218,11 +219,13 @@ legalq|B|60|||법률 문제 알아보기|Look up a legal question|법률 상담;
 demand|W|60|||내용증명 쓰기|Demand letter|내용증명;돈 돌려받기;보증금 반환;demand letter;unpaid debt letter
 petition|W|120|||탄원서와 진술서 쓰기|Petition or statement|탄원서;진술서;고소장;소장;경위서;written statement;petition;legal complaint
 tax|B|120|||세금 신고 준비|Tax filing|종합소득세;연말정산;부가세 신고;절세;tax return;deductions;income tax
+taxres|BL|240|||세무 쟁점 조사|Tax research|세법 해석;법인세 쟁점;예규 찾기;세무 검토 의견;tax research;corporate tax question;tax treatment memo
 yearend|S|60|||지원금과 혜택 찾기|Find benefits and subsidies|정부 지원금;청년 정책;보조금;복지 혜택;government benefits;subsidy;grants for me
 form|W1|40|||신청서와 서식 채우기|Fill in a form|신청서 작성;공공기관 서류;비자 신청;서류 준비;application form;visa application;paperwork
 officialdoc|W|60|||공문 쓰기|Official letter|공문서;협조 요청 공문;기안문;official correspondence;formal letter
 insurance|R|60|||보험 약관 살펴보기|Review an insurance policy|보험 비교;보험금 청구;실비 보험;insurance claim;compare insurance
 lawsummary|S|90|||판례와 법령 정리|Summarize laws and cases|판례 요약;법령 해석;규제 정리;case law;regulation summary
+legalres|BL|240|||법률 쟁점 조사|Legal research|판례 조사;법령 조사;법률 검토 의견;쟁점별 판례 찾기;legal research;case law research;find precedents;legal memo
 immigration|B|180|||이민과 유학 절차 조사|Moving or studying abroad|유학 준비;해외 이주;영주권;study abroad;relocate;moving to another country
 `],
 ['돈과 소비', 'Money and shopping', `
