@@ -1,7 +1,7 @@
 // 적은 말에서 가장 가까운 작업을 찾는다. AI 를 부르지 않고, 낱말과 두 글자 조각, 뜻 사전(SAME)이 얼마나 겹치는지로 견준다.
 import { SAME } from './presets.js';
 import { WORDS } from './words.js';
-const LINES = SAME.trim().split('\n').map(l => { const m = l.match(/^(\*)?(!)?(?:=(\S*))?\s*(.*)$/); return { act: !!m[1], firm: !!m[2], kind: m[3] || '', words: m[4].toLowerCase().split(/\s+/) }; });
+const LINES = SAME.trim().split('\n').map(l => { const m = l.match(/^(\*)?(!)?\s*(.*)$/); return { act: !!m[1], firm: !!m[2], words: m[3].toLowerCase().split(/\s+/) }; });
 const EXACT = new Map(), LONG = []; LINES.forEach((l, i) => l.words.forEach(w => { EXACT.set(w, [...(EXACT.get(w) || []), i]); if (/[가-힣]/.test(w) && w.length > 1) LONG.push([w, i]); }));
 // 조사와 말끝을 떼고, 영어는 낱말의 뿌리만 남긴다.
 const TAIL = /(에게서|으로부터|이랑|에서|에게|한테|까지|부터|처럼|만큼|으로|이나|라고|이라|하고|께서|에는|들을|들이|을|를|은|는|이|가|의|에|로|와|과|도|만|용|께|랑|들)$/, VERB = /(해주세요|해줄래|해줘|해봐|하려고|하기|하는|할까|해야|했는데|하고|해서|합니다|주세요|줄래|싶어|싶다)$/;
@@ -51,5 +51,3 @@ export class Finder {
     }).filter(x => x.s > .05).sort((a, b) => b.s - a.s).slice(0, n);
   }
 }
-// 가까운 작업이 없을 때, 무엇을 해 달라는 말인지로 일의 성격을 고른다. 뒤에 나온 말이 앞선다.
-export function nature(text) { let kind = ''; for (const raw of String(text).toLowerCase().match(/[가-힣]+|[a-z]+/g) || []) for (const [i, l] of LINES.entries()) if (l.kind && (l.words.includes(raw) || l.words.includes(stemKo(raw)) || (raw.length > 2 && l.words.some(x => x.length > 1 && /[가-힣]/.test(x) && raw.includes(x))))) { if (/[a-z]/.test(raw) && kind) continue; kind = l.kind; } return kind; }

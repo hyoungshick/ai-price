@@ -314,30 +314,30 @@ mindmap|P|30|||생각과 구조 정리|Structure my thoughts|생각 정리;마�
 history|B|60|||역사와 인물 조사|History and people|역사 인물;조선 시대;위인;유래;history of;biography;origin of
 `]
 ];
-// 가까운 작업이 없을 때 일의 성격만 보고 고르는 것
+// 사전에 없는 일을 어림할 때 쓰는 작업. 시간은 같은 갈래 작업들의 가운데 값이다(시험이 확인한다).
 export const GENERIC = `
-g-write|W|60|||글쓰기(일반)|General writing|
-g-code|C|240|||코드 작업(일반)|General coding|
+g-write|W|120|||글쓰기(일반)|General writing|
+g-code|C|480|||코드 작업(일반)|General coding|
 g-plan|P|60|||계획 세우기(일반)|General planning|
-g-analyze|A|180|||분석과 검토(일반)|General analysis|
-g-read|S|40|||읽고 정리하기(일반)|General reading and summary|
-g-look|B|60|||찾아보고 비교하기(일반)|General lookup|
-g-ask|Q|20|||묻고 배우기(일반)|General question or learning|`;
+g-analyze|A|480|||분석과 검토(일반)|General analysis|
+g-read|S|30|||읽고 정리하기(일반)|General reading and summary|
+g-look|B|180|||찾아보고 비교하기(일반)|General lookup|
+g-ask|Q|30|||묻고 배우기(일반)|General question or learning|`;
 // 원래 있던 작업을 다르게 부르는 말
 export const ALSO = { survey: '문헌 조사;서베이 논문;관련 연구 정리;literature review;state of the art', papersum: '논문 요약해 줘;summarize this paper', paper: '논문 원고 검토;투고 전 점검;내 논문 봐줘;논문 피드백;review my paper;paper feedback', proof: '맞춤법 검사;오타 찾기;문장 교정;글 봐줘;spell check;fix grammar', trans: '번역해 줘;영어로 바꾸기;한국어로 옮기기;translate a document', docsum: 'PDF 요약;문서 요약;보고서 요약;자료 요약;summarize a document;tldr', minutes: '회의록;회의 내용 정리;녹취록;meeting notes', slides: '발표 자료;PPT 만들기;파워포인트;슬라이드;make a presentation;powerpoint', report: '보고서 작성;제안서;기획서;결과 보고서;write a report;write a proposal', essay: '자기소개서;자소서;cover letter;essay', mail: '메일 답장;이메일 작성;비즈니스 메일;reply to email;write an email', trip: '여행 일정;국내 여행;제주도;가족 여행;travel itinerary;weekend trip', web: '웹사이트;홈페이지 제작;회사 홈페이지;company website;build a website', app: '게시판;기능 추가;코딩 도와줘;앱 개발;웹 서비스;소프트웨어 개발;프로그램 만들기;일정 관리 앱;todo app;web app;saas', game: 'RPG;액션 게임;게임 개발;어드벤처 게임;로그라이크;action rpg;roguelike;adventure game', course: '한 학기 강의자료;강의 자료 제작;수업 자료;lecture slides;course material', bug: '버그 고치기;오류 해결;에러 수정;코드가 안 돼;fix a bug;error message;not working code', review: '코드 리뷰;코드 검토;pull request review', sec: '취약점 점검;보안 점검;모의 해킹;시큐어 코딩 점검;security audit;pentest;vulnerability scan', data: '데이터 분석;엑셀 데이터 분석;매출 분석;csv 분석;analyze data', extract: '정보 추출;명함 정리;영수증 읽기;extract data;parse invoices', label: '분류하기;라벨링;태그 달기;감성 분석;classify;tagging', chat: '고객 상담 챗봇;상담 자동화;customer support chatbot', rag: '사내 문서 질문;문서 검색;knowledge base questions', research: '시장 조사;기술 동향;산업 분석;경쟁사 조사;market research;industry trends', blog: '블로그 글;홍보 글;포스팅;blog post', quiz: '시험 문제;퀴즈 만들기;기말고사 출제;exam questions;quiz', story: '소설 쓰기;장편 소설;시나리오;novel;fiction', law: '계약서 검토;독소 조항;약관 확인;review a contract' };
-// 뜻이 같거나 가까운 말. 한 줄이 한 뜻이다. 앞에 * 가 붙은 줄은 '무엇을 하는지'이고 = 뒤는 그때의 일의 성격이다. *! 는 그 말이 없는 작업을 뒤로 미룰 만큼 뚜렷한 말이다.
+// 뜻이 같거나 가까운 말. 한 줄이 한 뜻이다. 앞에 * 가 붙은 줄은 '무엇을 하는지'이고, *! 는 그 말이 없는 작업을 뒤로 미룰 만큼 뚜렷한 말이다.
 export const SAME = `
-*=g-write 쓰기 써줘 써 작성 작성해 적어 집필 write draft writing compose
-*= 만들기 만들어 만들 제작 생성 create make build
-*=g-code 개발 구현 코딩 코드 프로그래밍 프로그램 소프트웨어 자동화 스크립트 라이브러리 서버 앱 어플 배포 code coding implement develop program software script library server deploy
-*= 고치기 고쳐 수정 해결 개선 고침 fix repair improve solve
-*=g-plan 계획 계획서 짜기 짜줘 세우기 일정 준비 플랜 기획 루틴 추천 plan schedule prepare organize recommend routine
-*=g-analyze 분석 검토 평가 점검 심사 진단 검증 최적화 설계 봐줘 analyze analysis review evaluate assess check design optimize
-*!=g-read 요약 간추려 summarize summary
-*=g-read 정리 정리해 읽기 digest read
-*=g-look 조사 비교 찾기 찾아 알아보기 검색 리서치 research compare find search look
-*=g-ask 설명 알려줘 가르쳐 배우기 공부 연습 도와줘 상담 질문 궁금 explain teach learn practice help question
-*!= 번역 영작 translate translation
+* 쓰기 써줘 써 작성 작성해 적어 집필 write draft writing compose
+* 만들기 만들어 만들 제작 생성 create make build
+* 개발 구현 코딩 코드 프로그래밍 프로그램 소프트웨어 자동화 스크립트 라이브러리 서버 앱 어플 배포 code coding implement develop program software script library server deploy
+* 고치기 고쳐 수정 해결 개선 고침 fix repair improve solve
+* 계획 계획서 짜기 짜줘 세우기 일정 준비 플랜 기획 루틴 추천 plan schedule prepare organize recommend routine
+* 분석 검토 평가 점검 심사 진단 검증 최적화 설계 봐줘 analyze analysis review evaluate assess check design optimize
+*! 요약 간추려 summarize summary
+* 정리 정리해 읽기 digest read
+* 조사 비교 찾기 찾아 알아보기 검색 리서치 research compare find search look
+* 설명 알려줘 가르쳐 배우기 공부 연습 도와줘 상담 질문 궁금 explain teach learn practice help question
+*! 번역 영작 translate translation
 자동차 차 차량 승용차 car vehicle
 집 주택 아파트 방 원룸 house home apartment
 아이 아기 자녀 어린이 애들 유아 kid child baby children toddler

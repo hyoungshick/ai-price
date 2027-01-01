@@ -1,5 +1,6 @@
 // 사전에 없는 일을 적었을 때 비용이 얼마나 어긋나는지 잰다. node scripts/unknown.mjs
 // test/queries.txt 의 말마다 알맞은 작업을 사전에서 뺀 셈 치고 찾게 한 뒤, 나온 비용을 그 작업의 비용과 견준다.
+// 이 말들은 분류기를 학습하는 데도 쓰였으므로 '사전에 있는 일'은 실제보다 좋게 나온다. 학습에 안 쓴 문장으로 잰 값은 scripts/learn/check.mjs 가 낸다.
 // 기준 비용도 이 프로그램의 추정이므로, 실제 비용과의 차이가 아니라 '작업을 잘못 짚어서 생기는 차이'만 보여 준다.
 import { readFileSync } from 'node:fs';
 import { Quote } from '../web/engine.js'; import { TASKS, taskById, match, minutesOf } from '../web/tasks.js'; import { Search } from '../web/state.js';

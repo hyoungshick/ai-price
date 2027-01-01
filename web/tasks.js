@@ -1,5 +1,5 @@
 import { GROUPS, GENERIC, ALSO, SAYS } from './presets.js';
-import { Finder, nature } from './find.js';
+import { Finder } from './find.js'; import { Judge } from './classify.js'; import { MODEL } from './model.js';
 // 작업 템플릿과, 적은 말에서 작업과 분량을 알아내는 규칙.
 const s = (ko, en, kind, d, n, i, out, cache = 0, live = 0) => ({ label: [ko, en], kind, d, n, in: i, out, cache, live });
 const U = { week: ['주', 'weeks', 'week', '주차?', '-?weeks?', '주차'], day: ['일', 'days', 'day', '일', '-?days?'], paper: ['편', 'papers', 'paper', '편', 'papers?|articles?'], page: ['쪽', 'pages', 'page', '쪽|페이지|장', '-?pages?|pp'], doc: ['개', 'documents', 'document', '개|건|부|편', 'documents?|docs?|files?|reports?|videos?|articles?', '문서'], hour: ['시간', 'hours', 'hour', '시간', '-?hours?|hrs?|h'], slide: ['장', 'slides', 'slide', '장|쪽|페이지', '-?slides?|pages?'], mail: ['통', 'emails', 'email', '통|건|개', 'e-?mails?|replies'], screen: ['개', 'screens', 'screen', '화면|페이지|개', 'screens?|pages?', '화면'], feat: ['개', 'features', 'feature', '기능', 'features?', '기능'], item: ['건', 'items', 'item', '건|개|줄|장|부|통|명', '(?:items?|e-?mails?|comments?|records?|rows?|receipts?|invoices?|bugs?|issues?|prs?|pull requests?|contracts?|reviews?|tasks?)'], file: ['개', 'files', 'file', '파일', 'files?', '파일'], set: ['개', 'datasets', 'dataset', '개|건', 'datasets?|files?|csvs?', '데이터'], talk: ['건', 'chats', 'chat', '대화|건|명', 'chats?|conversations?|customers?', '대화'], ask: ['개', 'questions', 'question', '질문|건|개', 'questions?|queries', '질문'], topic: ['개', 'topics', 'topic', '주제|개', 'topics?|markets?', '주제'], post: ['편', 'posts', 'post', '편|개', 'posts?|articles?'], quiz: ['문항', 'questions', 'question', '문항|문제|개', 'questions?|problems?'], ep: ['화', 'chapters', 'chapter', '화|편|장', 'chapters?|episodes?'] };
@@ -108,11 +108,11 @@ const RULES = [
   ['game', t => /게임|플랫포머|로그라이크|\bgames?\b|\brpg\b|platformer|roguelike/.test(t) && !/리뷰|후기|추천|review/.test(t)],
   ['app', /앱|어플|웹 ?서비스|프로그램|게시판|쇼핑몰|개발|코딩|코드|구현|함수|\bapps?\b|software|program|develop|\bcod(e|ing)\b|\bapi\b/], ['docsum', /정리/]
 ];
-// 비슷한 지난 결과가 있으면 그 단계를, 없으면 규칙이 고른 템플릿을 쓴다. unsupported 는 글 모델로 할 수 없는 일이다.
 const says = id => [ALSO[id], SAYS[id]].filter(Boolean).join(';').split(';').filter(Boolean);
 const finder = new Finder([...CORE.filter(t => t.id !== 'general'), ...PRESETS].map(t => [t.id, [...t.name, ...(t.more || []), ...says(t.id)]]));
-// 이보다 가까우면 그 작업으로 보고, 못 미치면 일의 성격만 고른다. 묻는 말이면 ASKED 를 넘어야 그 작업으로 본다. SURE 를 넘으면 다른 후보를 보여 주지 않는다.
-export const NEARBY = .3, SURE = .62, ASKED = .42;
+// 사전에 NEARBY 만큼 가까운 작업이 없고 갈래도 CLEAR 만큼 뚜렷하지 않으면, 일의 성격만으로 어림했다고 알린다. SURE 를 넘으면 다른 후보를 보여 주지 않는다.
+// CLEAR: 아무 글자나 적었을 때 가장 큰 갈래 확률은 열에 아홉이 .85 아래이고, 사전에 없는 실제 질문은 열에 여덟이 그 위다.
+export const NEARBY = .3, SURE = .62, CLEAR = .85;
 // 반려동물, 요리, 여행처럼 소재가 곧 작업인 것들. 앱이나 글처럼 만들 것을 분명히 적었으면 소재로 쓰인 말이므로 뒤로 물린다. 글을 쓰는 일이면 앱이나 게임도 소재로 본다.
 const TOPICAL = new Set([...GROUPS.filter(g => ['돈과 소비', '생활', '여행과 외출'].includes(g[0])).flatMap(g => g[2].trim().split('\n').map(l => l.split('|')[0])), 'trip', 'tax', 'yearend', 'insurance', 'immigration', 'legalq', 'storeplan']);
 // 프로그램을 만들어 달라는 말과, 글이나 자료를 만들어 달라는 말
@@ -120,28 +120,34 @@ const BUILDS = [/(앱|어플|사이트|홈페이지|웹 ?페이지|프로그램|
 const WRITES = [/번역|영작|요약|블로그|이메일|메일|편지|문구|카피|대본|원고|초대장|초대 ?문자|안내문|공고|공문|보도자료|뉴스레터|사업 ?계획서|기획서|제안서|보고서|자기 ?소개서|자소서|발표|슬라이드|ppt|강의 ?(자료|안)|지도안|퀴즈|시험 ?문제|매뉴얼|데이터.*분석|(이름|제목) ?짓/, /(^|\s)글(을|\s|$)/, /\b(translat\w+|summar\w+|blog|e-?mail|letter|newsletter|slides?|presentation|quiz|essay|report|script|press release)\b|\banaly\w+\b.*\bdata\b|\bwrite an? (intro|article|post|description)/];
 const BUILDERS = new Set(['app', 'web', 'game', 'mobile', 'desktop', 'frontend', 'homepage', 'shop', 'iot', 'chat']);
 const YIELD = .55;
-// 묻는 말. 시키는 말(써 줘, 만들어 줘)이 없고 묻는 꼴이면, 만드는 일이 아니라 답을 듣는 일로 본다.
-const ORDER = /(써|적어|지어|짜|만들어|그려|고쳐|바꿔|다듬어|정리해|요약해|분석해|검토해|번역해|영작해|작성해|제작해|개발해|구현해|세워|골라|채워|풀어) ?(줘|주|달|봐|라|조)|(작성|만들|제작|개발|구현|쓰|짜|세우|정리|번역|요약|분석|검토|비교|설계|준비|조사|파악|검정|해석|찾|따져보|점검)(하)?(기|시오|세요|십시오)?$|\b(write|create|make|build|generate|draft|develop|translate|summar\w+|design|edit|rewrite|redraft|improve|fix|plan|compare|review|analy[sz]e)\b/;
-const ASKS = /\?|(뭐|뭔|무엇|무슨|누구|누가|언제|어디|어느|몇|얼마|어때|왜 |뜻|의미|차이|장단점|이유(?!식)|원인|유래|어원|정체|개념|예시|대해|관해|알려|설명(?!서|글|문)|소개해|말해|궁금|방법)|는 ?법$|(좋은|나쁜|다른) 점$|(나요|까요|가요|니까|을까|일까|할까|는가|인가|은가|냐|니|아나|알아|있어|없어|돼|되나)[\s.!~]*$|^\s*(what|who|whom|whose|when|where|why|how|which|is|are|am|can|could|do|does|did|will|would|should|explain|describe|define|tell me|meaning)\b|\b(difference between|what is|what's|meaning of|views? (of|on)|ideolog\w+|tell me|talk about|lists? of)\b/;
-// 묻는 말은 둘로 나눈다. 대상과 알고 싶은 것만 있는 말(키위 사과 + 성분)은 지식을 묻는 것이라 대상의 낱말로 작업을 찾지 않는다.
-// 무엇을 할지 묻는 말(뭐부터 해야 해, 어떻게 고쳐, 추천)은 할 일이 있으므로 모든 작업에서 찾는다.
-const ACTS = /는 ?법$|어떻게|어떡|뭐부터|뭘 |방법|추천|해야|하지\??$|할까|할지|좋을까|나아|낫|줄까|받을|싶|못 |공략|준비|어디(로|에) |(살|입|쓸|갈|둘|볼|먹을|고를|보낼)(까|지)|뭐 ?(하지|입지|먹지|사지)|뭐가 .*(많아|좋아)|써야|하는 건지|how (to|do i|can i|should)|what (to|should)|should i|is this|recommend|best/;
-const KNOW = new Set(['quickq', 'explain', 'g-ask', 'wordmean', 'history', 'health', 'legalq', 'langlearn', 'homework', 'factcheck', 'kidsq', 'media', 'skincare', 'smalltalk', 'fortune', 'yearend', 'immigration', 'localfood', 'gameguide', 'litanalysis', 'comparetech']);
 // 뜻이 여럿인 말은 둘레의 말을 보고 종류로 바꿔 놓는다.
 const SENSES = [[/사과(?!문|드|하|해|의 ?(말|글|편지|메일))/g, /키위|바나나|포도|딸기|과일|과수|농장|농사|주스|파이|잼|성분|칼로리|당도|껍질|깎|먹|맛있|품종|apple/, '과일'], [/(^|\s)차(?=[를는가\s]|$)/g, /녹차|홍차|마시|우려|찻|티백|카페인/, '$1음료'], [/(^|\s)배(?=[를는가\s]|$)/g, /과일|과수|껍질|깎|즙/, '$1과일'], [/주식(?=[으은이를\s]|$)/g, /쌀|밥|빵|식단|먹|옥수수/, '곡물']];
 const sense = text => SENSES.reduce((a, [w, near, kind]) => (near.test(a) ? a.replace(w, kind) : a), text);
 const EXPLAIN = /설명(?!서|글|문)|개념|원리|이론|차이|비유|쉽게|이해|explain|difference|concept|theory/;
-const TROUBLE = /에러|오류|버그|안 ?(돼|되|됨)|고장|느려|코드|쿼리|sql|정규식|regex|\bgit\b|깃|커밋|배포|서버|error|crash|bug|code|deploy|docker|kube/;
-// 시키는 말도 작업 이름도 아닌 짧은 한마디
-const CHAT = /(다|요|어|아|해|지|네|니|까|죠|라|야|자|ㅋ|ㅎ|ㅠ)[\s.!~?;]*$|^\s*(hi|hey|hello|thanks|ok)\b/;
-// skip: 사전에 없는 셈 칠 작업. 없는 일을 적었을 때의 오차를 재는 데만 쓴다(scripts/unknown.mjs).
-export function match(text, log = [], skip = []) {
-  const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
-  text = sense(String(text)); const t = text.toLowerCase(), hit = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0], rule = skip.includes(hit) ? undefined : hit; if (rule === 'none') return { task: taskById.general, unsupported: true, near: [] };
+// 갈래: 분류기가 가려내는 일의 큰 종류. 작업은 저마다 한 갈래에 든다. 답을 듣는 일(ANS)과 말을 주고받는 일(TALK)은 작업을 짚어 정하고, 나머지는 작업의 틀을 따른다.
+const ANSWER = new Set('quickq explain g-ask wordmean smalltalk media kidsq install-help skincare repair baby pet counsel fortune homework langlearn health history legalq factcheck decide gameguide localfood'.split(' ')), TALKS = new Set(['roleplay', 'langtalk', 'interviewprep', 'tutor']);
+const BY_FRAME = { W1: 'WR', W: 'WR', P: 'PLAN', A: 'THINK', R: 'READ', E: 'READ', S: 'READ', L: 'READ', T: 'TR', T1: 'TR', Q: 'ANS', B: 'LOOK', F: 'CODE', D: 'DATA', C: 'CODE', C1: 'CODE' };
+const BY_ID = { survey: 'WR', report: 'WR', papersum: 'READ', docsum: 'READ', 'g-read': 'READ', paper: 'READ', review: 'CODE', extract: 'READ', law: 'READ', proof: 'WR', quiz: 'WR', trans: 'TR', minutes: 'READ', slides: 'WR', essay: 'WR', story: 'WR', 'g-write': 'WR', mail: 'WR', trip: 'PLAN', 'g-plan': 'PLAN', web: 'CODE', app: 'CODE', game: 'CODE', 'g-code': 'CODE', course: 'WR', bug: 'CODE', sec: 'CODE', data: 'DATA', label: 'READ', chat: 'CODE', rag: 'CODE', research: 'LOOK', 'g-analyze': 'THINK', 'g-look': 'LOOK', blog: 'WR' };
+export const familyOf = id => (ANSWER.has(id) ? 'ANS' : TALKS.has(id) ? 'TALK' : BY_ID[id] || BY_FRAME[taskById[id]?.frame] || '');
+// 글에서 읽어 낸 신호들: 규칙에 걸린 작업과 사전에서 가까운 작업들. 무엇을 고를지는 배운 값(classify.js)이 정한다.
+export function signals(text, skip = []) {
+  text = sense(String(text)); const t = text.toLowerCase(), hit = RULES.find(([, r]) => (typeof r === 'function' ? r(t) : r.test(t)))?.[0], rule = skip.includes(hit) ? undefined : hit;
+  const many = rule === 'survey' && amount(t, U.paper) >= 20, builds = BUILDS.some(m => m.test(t)), writes = WRITES.some(m => m.test(t));
+  const back = id => ((builds || writes) && TOPICAL.has(id)) || (writes && !builds && BUILDERS.has(id)) || (id === 'papertrans' && !/논문|초록|학회|저널|paper|abstract|journal/.test(t));
   // 규칙에 걸린 작업은 조금 앞세운다.
-  const many = rule === 'survey' && amount(t, U.paper) >= 20, builds = BUILDS.some(m => m.test(t)), writes = WRITES.some(m => m.test(t)), asks = !ORDER.test(t) && ASKS.test(t) && !TROUBLE.test(t) && !/번역|영작|영어로|일본어로|중국어로/.test(t), knows = asks && !ACTS.test(t) && ASKS.test(t.replace(/\?/g, '')), back = id => ((builds || writes) && TOPICAL.has(id)) || ((asks || (writes && !builds)) && BUILDERS.has(id)) || (id === 'papertrans' && !/논문|초록|학회|저널|paper|abstract|journal/.test(t)), l = finder.find(text, 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8), near = l.map(x => x.id), first = l[0];
-  if (asks && !(first && !(knows && !KNOW.has(first.id)) && first.s >= (/[가-힣]/.test(t) ? ASKED : ASKED + .08))) return { task: taskById[EXPLAIN.test(t) ? 'explain' : 'quickq'], near: near.filter(x => x !== 'explain' && x !== 'quickq').slice(0, 4) };
-  if (first && first.s >= NEARBY) return { task: taskById[first.id], near: near.slice(1, 5), sure: first.s >= SURE };
-  if (rule && !back(rule)) return { task: taskById[rule], near: near.filter(x => x !== rule).slice(0, 4) };
-  return { task: taskById[nature(text) || (builds ? 'g-code' : writes ? 'g-write' : CHAT.test(t) ? 'g-ask' : ORDER.test(t) || /[가-힣]/.test(t) ? '' : 'g-ask')] || taskById.general, none: true, near: near.slice(0, 4) };
+  const list = finder.find(text, 16 + skip.length).filter(x => !skip.includes(x.id)).map(x => (back(x.id) ? { ...x, s: x.s * YIELD } : x)).map(x => (x.id === rule ? { ...x, s: x.s + (many ? .5 : rule === 'label' ? .15 : .04) } : x)).sort((a, b) => b.s - a.s).slice(0, 8);
+  return { rule, list, backrule: !!rule && rule !== 'none' && back(rule), explain: EXPLAIN.test(t) };
+}
+const judge = new Judge(MODEL, familyOf), ASKING = ['quickq', 'explain'], GENERAL = { ANS: 'g-ask', WR: 'g-write', READ: 'g-read', CODE: 'g-code', PLAN: 'g-plan', THINK: 'g-analyze', LOOK: 'g-look' };
+// 비슷한 지난 결과가 있으면 그 단계를 쓴다. 없으면 후보들에 점수를 매겨 가장 높은 작업을 고른다. unsupported 는 글 모델로 할 수 없는 일이다.
+// skip: 사전에 없는 셈 칠 작업. by: 다른 값으로 만든 Judge. 둘 다 정확도를 재는 데만 쓴다(scripts/unknown.mjs, scripts/learn/check.mjs).
+export function match(text, log = [], skip = [], by = judge) {
+  const past = log.filter(x => x.outcome !== 'fail').map(x => ({ x, s: similar(text, x.task) + (x.outcome === 'done' ? .05 : 0) })).filter(p => p.s >= .6).sort((a, b) => b.s - a.s)[0]; if (past) return { past: past.x, near: [] };
+  const sig = signals(text, skip), [best] = by.rank(text, sig, skip), far = best.s < NEARBY; if (best.id === 'X') return { task: taskById.general, unsupported: true, near: [] };
+  const near = id => ({ task: taskById[id], near: sig.list.map(x => x.id).filter(x => x !== id).slice(0, 4) });
+  if (!far) return { ...near(best.id), sure: best.s >= SURE && sig.list[0].id === best.id };
+  // 사전에 가까운 작업이 없을 때. 묻는 말이 뚜렷하면 간단한 질문(설명을 바라면 설명 듣기)으로 본다.
+  const asking = ASKING.includes(best.id); if (asking && best.p >= CLEAR) return near(ASKING.filter(id => !skip.includes(id))[+sig.explain] || best.id);
+  // 그 밖에는 갈래만 믿고 그 갈래의 일반 작업으로 어림한다. 잘못 짚은 작은 작업으로 계산하면 비용이 수백 배까지 어긋난다(scripts/learn/check.mjs).
+  const wide = GENERAL[familyOf(best.id)]; return { ...near(wide && !skip.includes(wide) ? wide : best.id), none: true };
 }
