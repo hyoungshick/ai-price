@@ -1,9 +1,9 @@
 // 쪽마다 HTML 을 만든다. 상태는 app 에서 읽기만 한다. 밖에서 온 글은 모두 esc 를 거친다.
-import { covers, ability, at, calls, sortItems, EDIT, KINDS, NEAR, WORTH } from './engine.js';
+import { ability, at, calls, sortItems, EDIT, KINDS, NEAR, WORTH } from './engine.js';
 import { TASKS, CORE, PRESETS, GENERICS, EXAMPLES, taskById } from './tasks.js';
 import { GROUPS } from './presets.js';
 import { MIN_P, MINUTES, EDITS, START } from './state.js';
-export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', perplexity: 'Perplexity', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', mistral: 'Mistral' };
+export const SERVICES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini', grok: 'Grok', deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', glm: 'GLM', minimax: 'MiniMax', mistral: 'Mistral' };
 const SITES = { claude: 'https://claude.ai', chatgpt: 'https://chatgpt.com', gemini: 'https://gemini.google.com', deepseek: 'https://chat.deepseek.com', kimi: 'https://www.kimi.com', qwen: 'https://chat.qwen.ai', glm: 'https://chat.z.ai', minimax: 'https://agent.minimax.io', grok: 'https://grok.com', mistral: 'https://chat.mistral.ai' };
 export const LEVELS = [3, 5, 6.5, 7.5];
 export const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
@@ -108,7 +108,7 @@ ${rows.map((x, n) => `<button class="item${this.marks(x).includes('rec') ? ' bes
   // 쓸 수 있는 모델이 같은 등급은 가장 싼 것만 견준다. 등급마다 다른 한도는 공개되지 않아 값으로 나타낼 수 없다.
   plans() {
     const { app, s } = this, q = app.quote([]), best = q.near({ minP: s.limits.minP }).items.find(i => i.badges.includes('rec')), own = p => app.mine.own.includes(p.id); if (!best) return this.empty();
-    const rows = app.plans.filter(p => (!p.ended || own(p)) && (p.code ? s.steps.some(x => covers(p, x)) : s.steps.every(x => covers(p, x))) && p.models.some(id => s.has(id))).filter((p, _, l) => own(p) || !l.some(x => x.svc === p.svc && x.usd < p.usd && x.models.join() === p.models.join())).map(p => { const weak = s.steps.reduce((a, x) => a * Math.max(...p.models.map(id => q.success(x, app.byId[id]))), 1) < best.p - .1, n = Math.max(1, Math.floor(p.usd / best.done.c)), fit = k => s.steps.every(x => q.chatable(x, k)), many = !fit(s.freq), never = !fit(n); return { p, weak, many, never, n, now: s.freq * best.done.c > p.usd, own: own(p) }; }).sort((a, b) => (a.weak || a.many) - (b.weak || b.many) || a.p.usd - b.p.usd);
+    const rows = app.plans.filter(p => (!p.ended || own(p)) && (!p.code || s.steps.some(x => x.kind === 'code')) && p.models.some(id => s.has(id))).filter((p, _, l) => own(p) || !l.some(x => x.svc === p.svc && x.usd < p.usd && x.models.join() === p.models.join())).map(p => { const weak = s.steps.reduce((a, x) => a * Math.max(...p.models.map(id => q.success(x, app.byId[id]))), 1) < best.p - .1, n = Math.max(1, Math.floor(p.usd / best.done.c)), fit = k => s.steps.every(x => q.chatable(x, k)), many = !fit(s.freq), never = !fit(n); return { p, weak, many, never, n, now: s.freq * best.done.c > p.usd, own: own(p) }; }).sort((a, b) => (a.weak || a.many) - (b.weak || b.many) || a.p.usd - b.p.usd);
     return `<table id="plans" class="stack"><thead><tr><th>${this.t('plan')}</th><th>${this.t('planModels')}</th><th>${this.t('planVs')}</th><th class="r">${this.t('planPrice')}</th></tr></thead><tbody>${rows.map(r => `<tr><td data-l="${this.t('plan')}"><span>${r.p.name}${r.own ? ` <span class="badge">${this.t('using')}</span>` : ''}</span></td><td data-l="${this.t('planModels')}">${r.p.models.map(id => esc(app.byId[id].name)).join(', ')}</td><td data-l="${this.t('planVs')}">${r.weak ? this.t('planWeak') : r.many ? this.t('planMany') : r.now ? `<b>${this.t('planNow', { c: this.l.money(s.freq * best.done.c) })}</b>` : r.never ? this.t('planApi') : r.n < 2 ? this.t('planNot') : this.t('planFrom', { n: this.l.num(r.n) })}</td><td class="r num" data-l="${this.t('planPrice')}">${this.l.money(r.p.usd)}</td></tr>`).join('')}</tbody></table><p class="sub">${this.t('planNote')} ${this.t('stampPlans', { d: this.l.day(app.planDate) })}</p>`;
   }
 }

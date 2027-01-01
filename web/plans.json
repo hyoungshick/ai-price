@@ -16,7 +16,5 @@
  { "id": "supergrok", "svc": "grok", "name": "SuperGrok", "usd": 30, "models": ["grok"], "ended": true },
  { "id": "sgheavy", "svc": "grok", "name": "SuperGrok Heavy", "usd": 300, "models": ["grok"], "ended": true },
  { "id": "vpro", "svc": "mistral", "name": "Mistral Vibe Pro", "usd": 14.99, "models": ["mistral"] },
- { "id": "vmax", "svc": "mistral", "name": "Mistral Vibe Max", "usd": 74.99, "models": ["mistral"] },
- { "id": "ppro", "svc": "perplexity", "name": "Perplexity Pro", "usd": 20, "models": ["sol", "sonnet", "neon", "helium", "grok"], "code": false },
- { "id": "pmax", "svc": "perplexity", "name": "Perplexity Max", "usd": 200, "models": ["astra", "sol", "fable", "opus", "sonnet", "neon", "helium", "grok"], "code": false }
+ { "id": "vmax", "svc": "mistral", "name": "Mistral Vibe Max", "usd": 74.99, "models": ["mistral"] }
 ] }

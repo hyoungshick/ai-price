@@ -21,7 +21,6 @@ const TOP = .99;
 // 가운데 값 6번(arXiv 2612.09314)을, 여기서 기능 하나를 만들 때로 잡은 호출 약 40번으로 나누었다.
 export const EDIT = .15;
 // 사람이 minutes 분 걸리는 일을 능력 cap 인 모델이 해낼 비율
-export const covers = (p, st) => p.code === undefined || p.code === (st.kind === 'code');
 export const curve = (minutes, cap, kind) => Math.min(TOP, 1 / (1 + Math.exp(-(FIT.slope * Math.log2(FIT.half / minutes) + (cap - FIT.skill) * (kind === 'code' ? FIT.gain.code : FIT.gain.work)))));
 const load = st => 2 ** st.d;
 const DONE = { done: 1, part: .5, fail: 0 };
@@ -77,8 +76,7 @@ export class Quote {
   evidence(st, m) { const hit = (kind, model) => kind === st.kind && model === m.id; return this.log.reduce((a, x) => a + (x.steps.some(s => hit(s.kind, s.model)) ? 1 : 0), 0) + this.shared.cells.reduce((a, c) => a + (hit(c[1], c[3]) ? c[5] : 0), 0); }
   // 구독 화면에서 손으로 할 만한 횟수인지. 한 번에 30회(코딩 도구는 500회), 한 달에 그 30배까지로 본다. 따로 맡기는 코딩은 하나를 한 번으로 센다.
   chatable(st, times = 1) { const n = calls(st, this.qty), top = st.kind === 'code' ? 500 : 30; return (this.each && st.kind === 'code' ? n / this.qty : n) <= top && n * times <= top * 30; }
-  // 구독의 code 가 true 면 코딩에만, false 면 코딩이 아닌 일에만 쓴다. 없으면 가리지 않는다.
-  planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && covers(p, st)) : undefined; }
+  planFor(st, m) { return this.chatable(st) ? this.plans.find(p => this.opt.own.includes(p.id) && p.models.includes(m.id) && (!p.code || st.kind === 'code')) : undefined; }
   fits(st, m) { return !m.ctx || at(st.in, this.qty) + st.out <= m.ctx; }
   option(st, m) { const plan = this.planFor(st, m), cost = this.parts(st, m).cost; return { id: m.id, plan: plan?.id, c: plan ? 0 : cost, u: plan ? cost * SHADE : cost, p: this.fits(st, m) ? this.success(st, m) : 0 }; }
   // 구독으로 하는 단계가 구독마다 얼마나 쓰는지. worth 는 같은 양을 API 로 썼을 때의 금액이다. work: [[조합, 몇 번], ...]

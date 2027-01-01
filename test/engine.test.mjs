@@ -127,7 +127,7 @@ test('처음 보는 말도 가까운 작업으로 잇는다', () => {
   assert.ok(one / list.length >= .9, `첫 번째 ${one}/${list.length}`); assert.ok(five / list.length >= .95, `다섯 안 ${five}/${list.length}`);
 });
 test('가까운 작업이 없으면 일의 성격으로 계산하고 그렇다고 알린다', () => { for (const [x, id] of [['꿀벌 여왕벌 교체 계획', 'g-plan'], ['xylophone tuning analysis', 'g-analyze']]) { const m = match(x); if (m.none) assert.equal(m.task.id, id, x); } const s = new Search(); s.ask('qwerty zxcv', []); assert.ok(s.none); assert.equal(s.tpl, 'general'); });
-test('Grok 구독은 Grok 을, 퍼플렉시티 구독은 코딩이 아닌 단계만 추가 비용 없이 쓴다', () => { const by = id => cat.models.find(m => m.id === id), one = (own, kind, id) => q('mail', { opt: { own: [own] } }).planFor({ ...taskById.mail.steps[0], kind }, by(id))?.id;
+test('Grok 구독은 Grok 만, 코딩 구독은 코딩 단계만 추가 비용 없이 쓴다', () => { const by = id => cat.models.find(m => m.id === id), one = (own, kind, id) => q('mail', { opt: { own: [own] } }).planFor({ ...taskById.mail.steps[0], kind }, by(id))?.id;
   for (const p of ['xplus', 'supergrok']) { assert.equal(one(p, 'write', 'grok'), p); assert.equal(one(p, 'code', 'grok'), p); assert.equal(one(p, 'write', 'opus'), undefined); }
-  assert.equal(one('ppro', 'write', 'sonnet'), 'ppro'); assert.equal(one('ppro', 'code', 'sonnet'), undefined); assert.equal(one('ppro', 'write', 'opus'), undefined); assert.equal(one('glmlite', 'write', 'glmflash'), undefined); assert.equal(one('glmlite', 'code', 'glmflash'), 'glmlite'); });
-test('모든 구독의 모델이 목록에 있다', () => { for (const p of plans) for (const id of p.models) assert.ok(cat.models.some(m => m.id === id), p.id + ' ' + id); });
+  assert.equal(one('glmlite', 'write', 'glmflash'), undefined); assert.equal(one('glmlite', 'code', 'glmflash'), 'glmlite'); });
+test('모든 구독의 모델과 서비스가 후보 모델 목록에 있다', () => { for (const p of plans) assert.ok(cat.models.some(m => m.svc === p.svc), p.id); for (const p of plans) for (const id of p.models) assert.ok(cat.models.some(m => m.id === id), p.id + ' ' + id); });
