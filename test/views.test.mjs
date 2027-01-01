@@ -49,7 +49,7 @@ test('색의 대비가 두 테마에서 기준을 넘는다', () => { const css 
   for (const [f, b, min] of [['ink', 'bg', 4.5], ['sub', 'bg', 4.5], ['sub', 'soft', 4.5], ['ink', 'tint', 4.5], ['deep', 'tint', 4.5], ['blue', 'bg', 5], ['blue', 'soft', 4.5], ['onblue', 'blue', 5], ['edge', 'bg', 3]]) for (const i of [0, 1]) assert.ok(ratio(C[f][i], C[b][i]) >= min, `${f}/${b} ${i} ${ratio(C[f][i], C[b][i]).toFixed(2)}`); });
 test('검색창은 준비된 작업 목록을 늘어놓지 않는다', () => { for (const V of [HomeView, ListView]) { const a = fake('ko'); a.search.setTask('mail'); const h = new V(a).html() + new V(a).form(); assert.ok(!/<datalist|list="/.test(h)); } });
 
-test('조합이 하나뿐이면 까닭을 한 줄로 알리고, 여럿이면 알리지 않는다', async () => {
+test('조합이 셋 이하이면 나머지를 보여 주지 않은 까닭을 한 줄로 알리고, 더 많으면 알리지 않는다', async () => {
   const { readFileSync } = await import('node:fs'), src = readFileSync(new URL('../web/views.js', import.meta.url), 'utf8'), i18n = readFileSync(new URL('../web/i18n.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("rows.length === 1 ? `<p class=\"sub\" id=\"only\">${this.t('only')}</p>` : ''")); assert.equal(i18n.match(/ only: '/g).length, 2);
+  assert.ok(src.includes("rows.length && rows.length <= FEW ? `<p class=\"sub\" id=\"only\">${this.t(rows.length === 1 ? 'only' : 'few', { n: rows.length })}</p>` : ''")); assert.ok(/const FEW = 3;/.test(src)); assert.equal(i18n.match(/ only: '/g).length, 2); assert.equal(i18n.match(/ few: '[^']*\{n\}/g).length, 2);
 });
