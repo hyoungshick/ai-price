@@ -1,5 +1,5 @@
 {
- "checked": "2027-01-01T06:57:17.520Z",
+ "checked": "2027-01-01T11:56:26.366Z",
  "boards": {
   "text": "2026-12-28",
   "webdev": "2026-12-29",
@@ -248,9 +248,9 @@
    "svc": "gemini",
    "name": "Gemini 3.8 Flash",
    "ver": "3.8",
-   "i": 0.75,
-   "o": 3.75,
-   "c": 0.075,
+   "i": 1.5,
+   "o": 7.5,
+   "c": 0.15,
    "batch": 0.5,
    "ctx": 1048576,
    "long": null,
@@ -259,7 +259,13 @@
     "webdev": 4,
     "agent": 4.3
    },
-   "est": false
+   "est": false,
+   "was": {
+    "name": "Gemini 3.8 Flash",
+    "i": 0.75,
+    "o": 3.75,
+    "date": "2027-01-01"
+   }
   },
   {
    "id": "dsflash",
